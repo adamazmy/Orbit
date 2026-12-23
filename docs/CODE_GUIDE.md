@@ -5,10 +5,9 @@ time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
 Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell, Paul
-Weiss, Kirkland, King & Spalding and Latham**. `orbit run` fetches Cravath,
-Weil, Milbank, Sullivan & Cromwell, Paul Weiss, Kirkland, King & Spalding and
-Latham,
-keeps partners only, health-checks each firm, stores the snapshot, diffs each
+Weiss, Kirkland, King & Spalding, Latham and Skadden**. `orbit run` fetches
+Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss, Kirkland, King &
+Spalding, Latham and Skadden, keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
 built from fictional data.
@@ -158,7 +157,7 @@ ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
 - **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss,
-  Kirkland, King & Spalding, Latham.
+  Kirkland, King & Spalding, Latham, Skadden.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -168,7 +167,7 @@ which the report links from that firm's data health row.
   `docs/evidence/gibsondunn-403.txt`). Their `source:` blocks are kept so
   they can be switched back on if the block is lifted.
 - **OUT_OF_SCOPE**: Quinn Emanuel (no transactional M&A practice).
-- **NOT_ASSESSED**: Skadden and Paul Hastings.
+- **NOT_ASSESSED**: Paul Hastings.
 
 The `source:` block holds everything firm-specific an adapter needs (listing
 URLs, Algolia app id and index, Cravath's position and practice IDs, Weil's
@@ -635,6 +634,27 @@ Two fictional partners in the 23 Dec response shape; the contact links read
 "REDACTED" and the tests check that text never reaches a record. Also checks
 the form field, query string, merge, load-more paging, completeness and that an
 empty answer fails. `tests/test_fetch.py` checks `Fetcher.post_form`.
+
+### `orbit/adapters/skadden.py`
+Skadden's directory (`/professionals`) is an AngularJS page that GETs
+`/api/sitecore/professionals/search` (robots.txt allows it) with the filters in
+the query string: `practice=<id>`, `position=<id>` (Partner), `skip=<offset>`
+and `hassearched=true`, exactly as the page builds it. The answer has
+`ResultCount`, `HasMoreResults` and `SearchResults`.
+
+Non-obvious decisions:
+- **The server picks the page size** (5 on the first page, 10 after that on 23
+  Dec), so `skip` advances by the number of results actually returned, and
+  paging stops at `ResultCount` or when `HasMoreResults` is false.
+- **One query per practice**, merged by profile URL (as Kirkland, K&S, Milbank).
+- Offices are the primary office plus the secondary one when present.
+- Results also carry an email, phone numbers and a photo: never read.
+
+### `tests/test_adapter_skadden.py` and `tests/fixtures/skadden/`
+Two fictional partners (Quincy R. Placeholder, Marlo Example) in the 23 Dec
+response shape, without email or phone; photo paths are fictional so the tests
+can check they never reach a record. Also checks the query string, the merge,
+`skip` paging, completeness and that an empty answer fails.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three

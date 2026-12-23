@@ -167,9 +167,19 @@ Recon 23 Dec 2026, 16:16–16:22, curl with Orbit's User-Agent: 5 requests (2, t
 - **Blocked for Orbit's fetcher (found in live run 24):** Orbit's fetcher (httpx on Python's OpenSSL) gets **403 Forbidden** on `/robots.txt`, while curl.exe from the same machine with the same User-Agent got 200 minutes earlier. Like Davis Polk (section 2), the difference is the client, not the request. A 403 robots.txt means keep out, so the run marked the firm BLOCKED and never called the directory endpoint. **Not bypassed:** no browser, curl or TLS impersonation. Status BLOCKED in `config/firms.yaml`; adapter and tests kept.
 - Evidence: [docs/evidence/gibsondunn-403.txt](docs/evidence/gibsondunn-403.txt).
 
+## 14. Skadden, Arps, Slate, Meagher & Flom — BUILD (JSON search API)
+
+Recon 23 Dec 2026, 16:22–16:30, **with Orbit's own HTTP client** (httpx, Orbit's User-Agent), after Gibson Dunn showed curl can get answers Orbit's fetcher does not: 4 requests. HTTP 200 throughout, served by Cloudflare, **no challenge** (the Imperva worry from the robots.txt triage did not apply). robots.txt (DynamicRobot) disallows only `/professionals/*?format=vcard`, `/alumni` and old media folders.
+
+- `/professionals` embeds its first results and every filter list as JSON in `initPage({...})`: 2,140 people. Filter IDs: position **Partner** `64063c2e-9576-4f66-91fa-166f4bede9b8`; practice **Mergers and Acquisitions** `8551cacf-412c-4b5f-bfb4-000000037583`, **Private Equity** `8551cacf-412c-4b5f-bfb4-000000037638`.
+- `ProfessionalSearchController.js` GETs **`/api/sitecore/professionals/search?skip=N&practice=<id>&position=<id>&hassearched=true`**. Response: `ResultCount`, `HasMoreResults`, `SearchResults` (5 on the first page, 10 after).
+- Each result: `Name`, `Level`, `PrimaryOffice.Name`, `SecondaryOffice`, `Url` (`/professionals/<letter>/<slug>`). Also `Email`, phones and `Photo`: never read.
+- Counts, 23 Dec: M&A **127**, PE **104**, **159 unique partners**.
+- **Expected: 159 partners.** First live run (run 25): 159, OK, 25 requests. Its first snapshot matched 6 recent Weil departures (David Jansen, Manuel-Peter Fringer, Mariel E. Cruz, Nav Rekhi, Stephen Argeris, Susanne C. Decker) as possible moves.
+
 ## Others — not assessed
 
-Skadden, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 
