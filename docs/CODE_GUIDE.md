@@ -4,8 +4,9 @@ A plain-English walkthrough of the code, for someone reading it for the first
 time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
-Status: **report and demo (step 3), plus Milbank and Sullivan & Cromwell**.
-`orbit run` fetches Cravath, Weil, Milbank and Sullivan & Cromwell,
+Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell and
+Paul Weiss**. `orbit run` fetches Cravath, Weil, Milbank, Sullivan & Cromwell
+and Paul Weiss,
 keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
@@ -144,7 +145,7 @@ including database keys), `name`, `enabled`, a `status` and, unless the firm is
 ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
-- **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell.
+- **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -457,6 +458,51 @@ fields, with three fictional people (Jordan P. Placeholder, Avery Example,
 Quinn Sample). The tests check the query (filters, `fl`, sort, paging), that
 out-of-scope practices are dropped, multi-office mapping, the unknown-office
 fallback, and the completeness check against `numFound`.
+
+### `orbit/adapters/paul_weiss.py`
+Paul Weiss's directory search is under `/umbraco/`, which robots.txt
+disallows, so it's never used. What robots.txt allows is the **sitemap** (every
+profile URL with a last-modified date) and the **profile pages** themselves.
+
+How a run works:
+1. `parse_sitemap` keeps the URLs under `profile_prefix`
+   (`/professionals/partners-and-counsel/`) with their `lastmod`.
+2. `load_cache` reads the adapter's **memory file** (`profile_cache` in
+   firms.yaml, under the gitignored `data/`): for each profile URL, its
+   `lastmod` and what we read last time (name, title, practices, offices).
+3. `profiles_to_fetch` picks the URLs that are new or whose `lastmod` changed.
+   If that's more than `max_profile_fetches`, the firm fails: every date
+   changing at once means the site changed, and a silent full re-crawl would
+   be heavy on the site.
+4. Each of those profiles is fetched and read by `parse_profile`, and the
+   memory file is saved after every profile, so a long first run that stops
+   part-way resumes next time. Profiles gone from the sitemap are dropped,
+   and the normal diff reports them as LEFT.
+5. `in_scope_partners` returns people titled Partner with at least one
+   configured practice. Counsel and other practices stay in the memory file
+   (so they aren't fetched again) but aren't returned.
+
+Non-obvious decisions:
+- **This adapter remembers.** Other adapters only fetch and parse. Reading all
+  ~560 profiles every week would be over 100 times heavier on the site than
+  any other firm, so this one keeps what it parsed. Normalising, health
+  checks, storage and diffing are still shared and unchanged.
+- **Practices are matched by link path**, not label (`practices` in
+  firms.yaml maps path to the name we record), and only inside
+  `.practices-block`; offices only from `/locations/` links in `.detail-row-1`.
+  The site menu links to every practice and office, so reading the whole page
+  would tag everyone with everything.
+- `save_cache` writes to a temporary file and then renames it, so a crash
+  mid-write can't leave a half-written memory file.
+- `person_key` is the profile slug.
+
+### `tests/test_adapter_paul_weiss.py` and `tests/fixtures/paul_weiss/`
+A fictional profile (Harper Q. Placeholder) in the real page structure, with
+no phone or email, and a small sitemap. The tests check the sitemap filter,
+the profile fields, that menu links and the bio are never read, that a second
+run fetches only the sitemap, that a changed date refetches just that
+profile, that a profile gone from the sitemap is dropped, the fetch cap, and
+that progress is saved when a profile fails.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three

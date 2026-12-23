@@ -114,9 +114,20 @@ Recon 23 Dec 2026, 14:57–15:00, all through curl with Orbit's User-Agent: 5 re
 - Counts, 23 Dec: M&A **94**, PE **73**, FS M&A **15**; **119 unique partners** (`numFound`). 10 have more than one office. `sort=id asc` accepted (stable paging).
 - **Expected: 119 partners.** First live run (run 19): 119, OK.
 
+## 9. Paul, Weiss — BUILD (sitemap + profile pages; directory API disallowed)
+
+Recon 23 Dec 2026, 15:17–15:30, curl with Orbit's User-Agent: 4 requests (3, then 1 more approved). HTTP 200 throughout, no challenge.
+
+- robots.txt disallows `/umbraco/` (plus other system folders) and lists `Sitemap: https://www.paulweiss.com/sitemap.xml`.
+- `/professionals` loads its results by JavaScript from **`/umbraco/surface/lawyerssearch/GetLawyersResult`** (params `position`, `practices` by name, `pageSize`, `pagingNumber`...). The site search (`/umbraco/surface/swifttypesearch/...`) is under the same path. **Both disallowed: not used.** Calling the search vendor directly would get around the firm's stated rule, so that's out too.
+- Practice pages (e.g. `/practices/transactional/mergers-acquisitions`) don't list lawyers in their HTML; "View All" goes back to the disallowed search.
+- **`sitemap.xml` (allowed)**: 8,353 URLs, each with `<lastmod>`. **563** under `/professionals/partners-and-counsel/` (partners and counsel, all practices). 276 of them changed in Dec 2026, 118 in Nov. Doug Warner and Chris Machera (ex-Weil PE co-heads) are listed.
+- **Profile pages (allowed)**, e.g. `/professionals/partners-and-counsel/douglas-p-warner`: name in `<h1>` (split with `<br>`); title = first `.contact-block .detail-label` ("Partner"); practices = links in `.practices-block` (`/practices/transactional/private-equity-ma` "Private Equity M&A", `/practices/transactional/mergers-acquisitions` "Mergers & Acquisitions"); offices = `/locations/` links in `.detail-row-1` (empty on Warner's page). The page also shows a phone, an email, a photo, a vCard link and the bio: never read.
+- **Approach (approved 23 Dec):** read the sitemap weekly; fetch only profiles that are new or whose `lastmod` changed; keep what each profile said in a local memory file (`data/cache/paul-weiss-profiles.json`). First run ~565 requests (~20 min); then ~1 + 40–100 a week. A cap (`max_profile_fetches: 600`) fails the firm rather than re-crawling everything if every date changes at once.
+
 ## Others — not assessed
 
-Kirkland & Ellis, Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding, Paul Weiss. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Kirkland & Ellis, Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 
