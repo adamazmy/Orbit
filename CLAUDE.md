@@ -31,6 +31,7 @@ When you write code for this project, write it the way I would, so I can explain
 ## Scraping conduct (non-negotiable)
 - Every request goes through `orbit/fetch.py`: robots.txt check, identifying User-Agent, ≥2s delay per domain, timeouts, cache raw responses to `data/raw/<run_id>/<firm_id>/`.
 - Exception, documented in RECON.md: Davis Polk's Algolia API lives on algolia.net. Gate it on davispolk.com's robots.txt allowing `/lawyers` (the page it powers), and apply the same delay and User-Agent.
+- Exception, documented in RECON.md section 12: Latham's Coveo search lives on Latham's own Coveo org (`*.org.coveo.com`). Gate it on lw.com's robots.txt allowing `/en/people` (the page it powers), take the anonymous token lw.com gives every visitor, request only name/title/practices/offices/URL fields, and apply the same delay and User-Agent.
 - Never bypass CAPTCHAs, logins, bot protection or paywalls. If blocked, mark the firm BLOCKED and move on.
 - Collect only: name, title, practices, offices, profile URL. Never emails, phone numbers, photos or bio text.
 

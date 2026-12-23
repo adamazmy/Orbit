@@ -145,9 +145,20 @@ Recon 23 Dec 2026, 16:04–16:15, curl with Orbit's User-Agent: 3 requests. HTTP
 - Counts, 23 Dec: M&A **85**, PE **97**, **116 unique partners**; all titled Partner, all with an office.
 - **Expected: 116 partners.** First live run (run 22): 116, OK, 2 requests. No new cross-firm flags.
 
+## 12. Latham & Watkins — BUILD (Coveo search; documented third-party exception)
+
+Recon 23 Dec 2026, 16:07–16:20, curl with Orbit's User-Agent: 5 requests (robots.txt, `/en/people`, then 3 approved probes). HTTP 200 throughout (Azure Front Door), **no challenge**. robots.txt disallows `/sitecore`, `/xsl/`, `/temp/`, `/upload/` and similar; `/en/people` and `/coveo/rest` are allowed.
+
+- `/en/people` is a Coveo for Sitecore page: `data-search-hub='lw-people-listing'`, `data-organization-id='lathamwatkinsllpproductiondvz7hgwt'`, `data-search-endpoint-uri='https://lathamwatkinsllpproductiondvz7hgwt.org.coveo.com'`. Facets: `@peoplebuckettitle` (Title), `@peoplepractices`, `@peopleoffices`, `@peopleindustries`, `@peopleschools`.
+- `GET https://www.lw.com/coveo/rest/token` returns `{"token": ...}`: an anonymous token (user `anonymous`, role `queryExecutor`, valid 24 h) issued to every visitor. Not a login. Fetched each run and never put in config or git; like every response, its body is cached under `data/raw/` (gitignored), and it expires within a day.
+- `POST https://<org>.org.coveo.com/rest/search/v2?organizationId=<org>` with `Authorization: Bearer <token>` and a JSON query. `fieldsToInclude` limits results to `peopleformattedname`, `peoplebuckettitle`, `peoplepractices`, `peopleoffices`, `clickableuri`; `excerptLength: 0` and `retrieveFirstSentences: false` drop bio snippets. The index also holds `@peopleemailaddress` and `@peopledirectdialnumber`: never requested.
+- **Decision (user, 23 Dec):** use Coveo as a documented exception like Davis Polk, gated on lw.com's robots.txt for `/en/people`. The alternative (sitemap plus every profile page) would mean thousands of requests for the first run.
+- Counts, 23 Dec: 1,179 partners firm-wide; practice facet M&A 393, PE 304. The in-scope query returned **444 results = 374 people**: each person is indexed once per site language (en 374, de 32, fr 14, zh 10, it 5, es 4, ja 3, ko 2), so merge by slug and keep `/en/`. 2 have no office.
+- **Expected: 374 partners.** First live run (run 23): 374, OK, 2 requests. New flags: POSSIBLE_MOVE Irina Tsveklova Mensing (Weil → Latham); LISTED_AT_TWO_FIRMS Ryan McCarthy (Kirkland / Latham, likely two people with the same name).
+
 ## Others — not assessed
 
-Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Skadden, Gibson Dunn, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 

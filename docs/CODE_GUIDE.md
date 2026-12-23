@@ -5,8 +5,9 @@ time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
 Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell, Paul
-Weiss, Kirkland and King & Spalding**. `orbit run` fetches Cravath, Weil,
-Milbank, Sullivan & Cromwell, Paul Weiss, Kirkland and King & Spalding,
+Weiss, Kirkland, King & Spalding and Latham**. `orbit run` fetches Cravath,
+Weil, Milbank, Sullivan & Cromwell, Paul Weiss, Kirkland, King & Spalding and
+Latham,
 keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
@@ -157,7 +158,7 @@ ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
 - **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss,
-  Kirkland, King & Spalding.
+  Kirkland, King & Spalding, Latham.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -251,7 +252,10 @@ filters in the query string, which is what Kirkland's own page does. It has
 the same robots.txt check, delay, retries and caching as `get`.
 
 `post_json(..., robots_gate_url=...)` is the documented exception for Davis
-Polk. Its search API lives on algolia.net, so we check davispolk.com's
+Polk and Latham (Coveo; see the Latham adapter below).
+`post_json(..., headers=...)` adds request headers (Latham's search token);
+they are never written to the cache or the request log. For Davis
+Polk: Its search API lives on algolia.net, so we check davispolk.com's
 robots.txt for `/lawyers`, the page the API powers. The same delay and
 User-Agent apply.
 
@@ -574,6 +578,36 @@ Two fictional partners (Morgan Placeholder, Casey R. Example) in the 23 Dec
 response shape, without email or phone; photo paths are fictional so the tests
 can check they never reach a record. Also checks the request body, the merge,
 paging, the completeness check and a broken `OfficesJson`.
+
+### `orbit/adapters/latham.py`
+Latham's directory (`/en/people`) is a Coveo search page. The adapter does
+what the page does: GET an anonymous search token from
+`lw.com/coveo/rest/token` (it lasts about a day, so it is fetched every run and
+never stored in config), then POST one query to Latham's Coveo org with
+`Authorization: Bearer <token>`.
+
+Non-obvious decisions:
+- **Documented third-party exception**, like Davis Polk's Algolia (CLAUDE.md,
+  RECON.md section 12): the Coveo host is not lw.com, so robots.txt is checked
+  for `https://www.lw.com/en/people` via `robots_gate_url`.
+- **Only five fields are requested** (`fieldsToInclude`), with excerpts and
+  first sentences switched off, so emails, phone numbers, photos and bio text
+  are never downloaded. A test checks the field list.
+- **One query** for both practices: `aq` is `@peoplebuckettitle=="Partner"
+  @peoplepractices==("Mergers & Acquisitions","Private Equity")`, sorted by
+  name so paging (`firstResult`) is stable. `page_size: 1000` is one request
+  today; unique URLs must equal `totalCount`.
+- **Language versions.** Each person is indexed once per site language
+  (`/en/`, `/de/`, `/fr/`...): 444 results were 374 people on 23 Dec. Results
+  are merged by URL slug and the English URL is kept.
+- `practices` keeps only the in-scope practices from `peoplepractices`.
+
+### `tests/test_adapter_latham.py` and `tests/fixtures/latham/`
+Two fictional partners, one indexed twice (German and English). Checks the
+language merge, the field list (no email, phone, image, excerpts), the query,
+the token-then-query order gated on lw.com's robots.txt, paging, the
+completeness check and a bad token response. `tests/test_fetch.py` checks that
+extra headers are sent but never cached.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three
