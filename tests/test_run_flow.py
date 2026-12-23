@@ -8,8 +8,15 @@ record_events (diff against last OK run, cross-firm moves).
 import pytest
 
 from orbit import store
-from orbit.cli import ConfirmDropError, confirm_drop, record_events, save_snapshot
-from orbit.models import PartnerRecord
+from orbit.cli import (
+    ConfirmDropError,
+    DissolveError,
+    confirm_drop,
+    dissolve_firm,
+    record_events,
+    save_snapshot,
+)
+from orbit.models import FirmConfig, PartnerRecord
 
 
 @pytest.fixture
@@ -366,3 +373,129 @@ def test_firm_that_is_not_new_gets_no_baseline_flags(conn):
         conn, {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5)}
     )
     assert [e.type for e in events] == ["LEFT"]
+
+
+# --- Dissolved firms: `orbit dissolve` ----------------------------------------
+
+
+def dissolved(firm_id, on="2027-01-01"):
+    """firm_id's config entry once a person has marked it DISSOLVED."""
+    return FirmConfig(
+        id=firm_id,
+        name=firm_id,
+        status="DISSOLVED",
+        reason="Partners voted to dissolve the firm.",
+        dissolved_on=on,
+    )
+
+
+def test_dissolve_records_every_remaining_partner_as_left(conn):
+    play_run(conn, {"alpha": staff("alpha", 4), "omega": staff("omega", 5)})
+
+    run_id, events = dissolve_firm(conn, dissolved("alpha"))
+
+    assert run_id == 1
+    assert [e.type for e in events] == ["LEFT"] * 4
+    assert all(e.details["firm_dissolved"] is True for e in events)
+    assert events[0].details["dissolved_on"] == "2027-01-01"
+    assert len(store.get_events(conn, run_id)) == 4
+
+
+def test_dissolve_refuses_a_firm_not_dissolved_in_config(conn):
+    play_run(conn, {"alpha": staff("alpha", 4)})
+    active = FirmConfig(id="alpha", name="alpha", status="ACTIVE", enabled=True)
+    with pytest.raises(DissolveError):
+        dissolve_firm(conn, active)
+
+
+def test_dissolve_refuses_a_firm_with_no_snapshot(conn):
+    play_run(conn, {"omega": staff("omega", 4)})
+    with pytest.raises(DissolveError):
+        dissolve_firm(conn, dissolved("alpha"))
+
+
+def test_dissolve_runs_only_once(conn):
+    play_run(conn, {"alpha": staff("alpha", 4)})
+    dissolve_firm(conn, dissolved("alpha"))
+    with pytest.raises(DissolveError):
+        dissolve_firm(conn, dissolved("alpha"))
+
+
+def test_partner_listed_elsewhere_when_firm_dissolves_is_a_possible_move(conn):
+    # Like Douglas P. Warner: still on Weil's list, already on Paul Weiss's.
+    both = [partner("alpha", "Dorian Fictional")]
+    play_run(
+        conn,
+        {
+            "alpha": staff("alpha", 4) + both,
+            "omega": staff("omega", 5) + [partner("omega", "Dorian Fictional")],
+        },
+    )
+
+    _, events = dissolve_firm(conn, dissolved("alpha"))
+
+    flags = [e for e in events if e.type == "POSSIBLE_MOVE"]
+    assert len(flags) == 1
+    assert (flags[0].from_firm, flags[0].to_firm) == ("alpha", "omega")
+    assert flags[0].needs_review and flags[0].details["listed_elsewhere"] is True
+
+
+def test_dissolved_departure_pairs_with_a_later_join_within_90_days(conn):
+    play_run(
+        conn,
+        {"alpha": staff("alpha", 4) + [partner("alpha", "Ilona Fictional")]},
+        date="2027-01-02",
+    )
+    dissolve_firm(conn, dissolved("alpha"))
+    play_run(conn, {"omega": staff("omega", 5)}, date="2027-01-09")
+    arrived = staff("omega", 5) + [partner("omega", "Ilona Fictional")]
+
+    _, events = play_run(conn, {"omega": arrived}, date="2027-03-01")  # 58 days on
+
+    moved = [e for e in events if e.type == "MOVED"]
+    assert len(moved) == 1 and moved[0].from_firm == "alpha"
+
+
+def test_dissolved_departure_is_not_matched_after_90_days(conn):
+    play_run(
+        conn,
+        {"alpha": staff("alpha", 4) + [partner("alpha", "Ilona Fictional")]},
+        date="2027-01-02",
+    )
+    dissolve_firm(conn, dissolved("alpha"))
+    play_run(conn, {"omega": staff("omega", 5)}, date="2027-01-09")
+    arrived = staff("omega", 5) + [partner("omega", "Ilona Fictional")]
+
+    _, events = play_run(conn, {"omega": arrived}, date="2027-05-01")
+
+    assert [e.type for e in events] == ["JOINED"]
+
+
+def test_ordinary_departure_still_uses_the_28_day_window(conn):
+    play_run(
+        conn,
+        {"alpha": staff("alpha", 5) + [partner("alpha", "Ilona Fictional")]},
+        date="2027-01-02",
+    )
+    play_run(conn, {"alpha": staff("alpha", 5)}, date="2027-01-09")  # LEFT here
+    play_run(conn, {"omega": staff("omega", 5)}, date="2027-01-10")
+    arrived = staff("omega", 5) + [partner("omega", "Ilona Fictional")]
+
+    _, events = play_run(conn, {"omega": arrived}, date="2027-03-01")
+
+    assert [e.type for e in events] == ["JOINED"]
+
+
+def test_look_alike_name_elsewhere_is_not_flagged_when_firm_dissolves(conn):
+    # From the Weil rehearsal: "Chris Welty" vs "Christopher J. Kelly" scored 88.
+    play_run(
+        conn,
+        {
+            "alpha": staff("alpha", 4) + [partner("alpha", "Chris Welty")],
+            "omega": staff("omega", 5) + [partner("omega", "Christopher J. Kelly")],
+        },
+    )
+
+    _, events = dissolve_firm(conn, dissolved("alpha"))
+
+    assert [e for e in events if e.type == "POSSIBLE_MOVE"] == []

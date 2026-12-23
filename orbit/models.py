@@ -11,13 +11,14 @@ FirmConfig and OrbitConfig validate config/firms.yaml with pydantic, so a typo
 in the config fails loudly at startup instead of halfway through a run.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-FirmStatus = Literal["ACTIVE", "BLOCKED", "OUT_OF_SCOPE", "NOT_ASSESSED"]
+FirmStatus = Literal["ACTIVE", "BLOCKED", "OUT_OF_SCOPE", "NOT_ASSESSED", "DISSOLVED"]
 EventType = Literal[
     "JOINED",
     "LEFT",
@@ -80,6 +81,8 @@ class FirmConfig(BaseModel):
     directory_url: str | None = None
     # Link to the evidence for a BLOCKED status, shown in the report's data health section.
     evidence_url: str | None = None
+    # DISSOLVED only: when the firm closed (recorded on its departures).
+    dissolved_on: date | None = None
     # Adapter-specific settings (URLs, practice IDs...). Only that firm's adapter reads them.
     source: dict[str, Any] = Field(default_factory=dict)
 
@@ -92,6 +95,10 @@ class FirmConfig(BaseModel):
             )
         if self.status != "ACTIVE" and not self.reason:
             raise ValueError(f"firm '{self.id}' has status {self.status} but no reason")
+        if self.status == "DISSOLVED" and self.dissolved_on is None:
+            raise ValueError(
+                f"firm '{self.id}' is DISSOLVED but has no dissolved_on date"
+            )
         return self
 
 

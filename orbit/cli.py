@@ -1,4 +1,4 @@
-"""Command-line entry point: `orbit run`, `report`, `confirm-drop` and `demo`.
+"""Command-line entry point: `orbit run`, `report`, `confirm-drop`, `dissolve` and `demo`.
 
 `orbit run` loads the config, starts a run, and for every enabled firm:
 fetch (adapter) -> keep partners only -> health check -> store the snapshot.
@@ -9,6 +9,9 @@ moves, stores the resulting events, and writes reports/latest.html.
 `orbit confirm-drop <firm>` is for a person who has checked that a SUSPECT
 firm's drop is real (e.g. a firm winding down): it marks that run OK, records
 the firm's changes, and rewrites the report.
+`orbit dissolve <firm>` is for a firm that has closed (status DISSOLVED in
+firms.yaml): it records every partner in its last good list as having left,
+pairs them with moves to other firms, and rewrites the report.
 `orbit demo` builds reports/demo-week1.html and demo-week2.html from fictional
 data in a throwaway database.
 """
@@ -134,6 +137,33 @@ def confirm_drop_command(
     typer.echo(f"Report written to {output}")
 
 
+@app.command("dissolve")
+def dissolve_command(
+    firm_id: str = typer.Argument(..., help="Firm id from firms.yaml, e.g. weil."),
+    config: Path = typer.Option(DEFAULT_CONFIG, help="Path to firms.yaml."),
+    db: Path = typer.Option(DEFAULT_DB, help="Path to the SQLite database."),
+    output: Path = typer.Option(DEFAULT_REPORT, help="Where to write the HTML report."),
+) -> None:
+    """Record that a firm has closed: its partners left, and where they went."""
+    orbit_config = load_config(config)
+    firm = next((f for f in orbit_config.firms if f.id == firm_id), None)
+    if firm is None:
+        typer.echo(f"Not dissolved: no firm {firm_id!r} in {config}", err=True)
+        raise typer.Exit(code=1)
+    conn = store.connect(db)
+    try:
+        run_id, events = dissolve_firm(conn, firm)
+        write_report(conn, orbit_config, output)
+    except DissolveError as error:
+        typer.echo(f"Not dissolved: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        conn.close()
+    typer.echo(f"{firm_id}: closure recorded on run {run_id}")
+    typer.echo(describe_events(events))
+    typer.echo(f"Report written to {output}")
+
+
 @app.command()
 def demo(
     output_dir: Path = typer.Option(
@@ -229,9 +259,17 @@ def confirm_drop(
     message = f"Drop confirmed by a person on {day} (was: {latest['message']})"
     store.record_firm_run(conn, run_id, firm_id, "OK", latest["partner_count"], message)
     events = diff.diff_confirmed_firm(conn, run_id, firm_id)
-    # A MOVED that pairs with an event stored in this same run replaces it, as a
-    # pair found during the run itself would have; otherwise the report would
-    # show that person twice (e.g. JOINED and MOVED).
+    save_replacing(conn, run_id, events)
+    return run_id, events
+
+
+def save_replacing(conn: sqlite3.Connection, run_id: int, events: list[Event]) -> None:
+    """Save events added to an existing run, replacing what a new MOVED supersedes.
+
+    A MOVED that pairs with an event stored in this same run replaces it, as a
+    pair found during the run itself would have; otherwise the report would
+    show that person twice (e.g. JOINED and MOVED).
+    """
     this_run_ids = {event.id for event in store.get_events(conn, run_id)}
     replaced = {
         event.details["matched_event_id"]
@@ -242,6 +280,39 @@ def confirm_drop(
     store.delete_events(conn, replaced)
     store.save_events(conn, run_id, events)
     conn.commit()
+
+
+class DissolveError(Exception):
+    """dissolve refused: the firm isn't DISSOLVED in config, has no list, or is done."""
+
+
+def dissolve_firm(
+    conn: sqlite3.Connection, firm: FirmConfig
+) -> tuple[int, list[Event]]:
+    """Record a closed firm's remaining partners as departures, once, on the latest run.
+
+    The firm must already be DISSOLVED in firms.yaml, so this can't be run on a
+    live firm by mistake. Returns (run_id, the events recorded).
+    """
+    if firm.status != "DISSOLVED" or firm.dissolved_on is None:
+        raise DissolveError(
+            f"{firm.id} is {firm.status} in firms.yaml: set status DISSOLVED, "
+            "dissolved_on and a reason first"
+        )
+    if store.has_dissolution_events(conn, firm.id):
+        raise DissolveError(f"{firm.id}'s closure has already been recorded")
+    run_id = store.get_latest_run_id(conn)
+    snapshot_run = (
+        None
+        if run_id is None
+        else store.get_last_ok_run_id(conn, firm.id, before_run_id=run_id + 1)
+    )
+    if run_id is None or snapshot_run is None:
+        raise DissolveError(f"{firm.id} has no OK snapshot to close")
+    events = diff.diff_dissolved_firm(
+        conn, run_id, firm.id, snapshot_run, firm.dissolved_on.isoformat()
+    )
+    save_replacing(conn, run_id, events)
     return run_id, events
 
 

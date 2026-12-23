@@ -19,6 +19,10 @@ firm's first OK snapshot is a baseline that produces no change events. It
 still counts for the listed-at-two-firms check, and a recent unpaired LEFT
 elsewhere that matches someone in it is flagged POSSIBLE_MOVE (never MOVED).
 
+When a firm closes, `orbit dissolve` records a LEFT for each of its remaining
+partners (diff_dissolved_firm). Those stay open for move matching for 90 days
+instead of 28, because a dissolved firm's partners resettle over months.
+
 Known limitation: matching is by name, so a partner whose name changes while
 moving (e.g. after marriage) shows as LEFT + JOINED, not MOVED.
 """
@@ -35,6 +39,9 @@ AUTO_MATCH_SCORE = 92
 REVIEW_MATCH_SCORE = 85
 # How far back an unmatched LEFT/JOINED can still pair into a move.
 MATCH_WINDOW_DAYS = 28
+# A dissolved firm's partners resettle over months, not weeks, so its
+# departures stay open for matching longer.
+DISSOLVED_MATCH_WINDOW_DAYS = 90
 
 
 def diff_firm(
@@ -240,18 +247,29 @@ def find_dual_listings(snapshots: dict[str, list[PartnerRecord]]) -> list[Event]
 
 
 def unmatched_recent_events(conn: sqlite3.Connection, run_id: int) -> list[Event]:
-    """LEFT/JOINED events from the last MATCH_WINDOW_DAYS not already part of a MOVED."""
-    recent = store.get_recent_events(conn, run_id, MATCH_WINDOW_DAYS)
+    """LEFT/JOINED events still open for move matching, not already part of a MOVED.
+
+    Open means from the last MATCH_WINDOW_DAYS, or, for a dissolved firm's
+    departures, the last DISSOLVED_MATCH_WINDOW_DAYS. MOVED events are read from
+    the longer window so an old departure that already moved isn't reused.
+    """
+    wide = store.get_recent_events(conn, run_id, DISSOLVED_MATCH_WINDOW_DAYS)
+    narrow = {e.id for e in store.get_recent_events(conn, run_id, MATCH_WINDOW_DAYS)}
     matched = {
-        event.details.get("matched_event_id")
-        for event in recent
-        if event.type == "MOVED"
+        event.details.get("matched_event_id") for event in wide if event.type == "MOVED"
     }
     return [
         event
-        for event in recent
-        if event.type in ("LEFT", "JOINED") and event.id not in matched
+        for event in wide
+        if event.type in ("LEFT", "JOINED")
+        and event.id not in matched
+        and (event.id in narrow or is_dissolution(event))
     ]
+
+
+def is_dissolution(event: Event) -> bool:
+    """A LEFT recorded by `orbit dissolve` because the whole firm closed."""
+    return event.type == "LEFT" and event.details.get("firm_dissolved") is True
 
 
 def diff_run(conn: sqlite3.Connection, run_id: int) -> list[Event]:
@@ -294,14 +312,19 @@ def open_departures(events: list[Event], earlier: list[Event]) -> list[Event]:
 
 
 def baseline_moves(
-    baselines: dict[str, list[PartnerRecord]], departures: list[Event]
+    baselines: dict[str, list[PartnerRecord]],
+    departures: list[Event],
+    marker: str = "first_snapshot",
 ) -> list[Event]:
-    """POSSIBLE_MOVE for a recent departure found in another firm's first snapshot.
+    """POSSIBLE_MOVE for a departure found in another firm's current list.
 
-    A first snapshot records no JOINED, so a partner who left firm A shortly
-    before firm B was first collected would otherwise never pair. We know they
-    left A recently and are listed at B, but not when they joined B, so this is
-    only ever flagged for review, even for an exact name match.
+    Used for a firm's first snapshot: it records no JOINED, so a partner who
+    left firm A shortly before firm B was first collected would otherwise never
+    pair. Also used when a firm dissolves, for partners already listed at
+    another firm. We know they left A and are listed at B, but not when they
+    joined B, so this is only ever flagged for review, even for an exact name
+    match. `marker` is set to True in the flag's details so the report can say
+    which case it is.
     """
     candidates = []
     for i, left in enumerate(departures):
@@ -324,9 +347,80 @@ def baseline_moves(
             type="JOINED", name=record.name, to_firm=firm_id, details=_person(record)
         )
         flag = _link("POSSIBLE_MOVE", departures[i], listed, -negative_score)
-        flag.details["first_snapshot"] = True
+        flag.details[marker] = True
         flags.append(flag)
     return flags
+
+
+def dissolution_events(
+    firm_id: str, last_snapshot: list[PartnerRecord], dissolved_on: str
+) -> list[Event]:
+    """A LEFT, marked firm_dissolved, for every partner in a closed firm's last good list."""
+    return [
+        Event(
+            type="LEFT",
+            name=person.name,
+            from_firm=firm_id,
+            details={
+                **_person(person),
+                "firm_dissolved": True,
+                "dissolved_on": dissolved_on,
+            },
+        )
+        for person in last_snapshot
+    ]
+
+
+def diff_dissolved_firm(
+    conn: sqlite3.Connection,
+    run_id: int,
+    firm_id: str,
+    snapshot_run_id: int,
+    dissolved_on: str,
+) -> list[Event]:
+    """Events for a firm that has closed, attached to run `run_id`.
+
+    1. A LEFT for every partner in its last good snapshot.
+    2. Those pair with recent JOINED events elsewhere by the usual rules
+       (MOVED or POSSIBLE_MOVE), including this run's stored ones.
+    3. Anyone still unpaired but listed at another firm in this run under a
+       name that would pass as an automatic move is flagged POSSIBLE_MOVE
+       (listed_elsewhere), never asserted.
+    """
+    last = store.get_observations(conn, snapshot_run_id, firm_id)
+    departures = dissolution_events(firm_id, last, dissolved_on)
+    this_run = [
+        event
+        for event in store.get_events(conn, run_id)
+        if event.type in ("LEFT", "JOINED")
+    ]
+    events = match_moves(departures, unmatched_recent_events(conn, run_id) + this_run)
+    others = {
+        row["firm_id"]: store.get_observations(conn, run_id, row["firm_id"])
+        for row in store.get_firm_runs(conn, run_id)
+        if row["status"] == "OK" and row["firm_id"] != firm_id
+    }
+    unpaired = unpaired_departures(events)
+    listed = baseline_moves(others, unpaired, marker="listed_elsewhere")
+    # Checking a whole firm against every other list invites look-alikes
+    # ("Chris Welty" vs "Christopher J. Kelly" scores 88), so only names that
+    # would pass as an automatic move are flagged here (still for review).
+    strong = [
+        flag
+        for flag in listed
+        if is_auto_match(flag.details["from"]["name"], flag.name, flag.confidence)
+    ]
+    return events + strong
+
+
+def unpaired_departures(events: list[Event]) -> list[Event]:
+    """LEFT events that no MOVED or POSSIBLE_MOVE in `events` links to."""
+    paired = {
+        event.details.get("from", {}).get("name")
+        for event in events
+        if event.type in ("MOVED", "POSSIBLE_MOVE")
+    }
+    return [e for e in events if e.type == "LEFT" and e.name not in paired]
 
 
 def diff_confirmed_firm(

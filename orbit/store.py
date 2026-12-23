@@ -299,6 +299,20 @@ def get_events(conn: sqlite3.Connection, run_id: int) -> list[Event]:
     return [_row_to_event(row) for row in rows]
 
 
+def has_dissolution_events(conn: sqlite3.Connection, firm_id: str) -> bool:
+    """True if `orbit dissolve` has already recorded this firm's closure."""
+    row = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE type = 'LEFT' AND from_firm = ?
+          AND json_extract(details, '$.firm_dissolved') = 1
+        LIMIT 1
+        """,
+        (firm_id,),
+    ).fetchone()
+    return row is not None
+
+
 def get_recent_events(conn: sqlite3.Connection, run_id: int, days: int) -> list[Event]:
     """Events from earlier runs that started within `days` before this run started.
 
