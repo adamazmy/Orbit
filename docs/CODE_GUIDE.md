@@ -15,6 +15,8 @@ Commands:
 - `orbit run`: collect, diff, then write `reports/latest.html`.
 - `orbit report`: re-render `reports/latest.html` from the database, with no
   network.
+- `orbit confirm-drop <firm>`: a person has checked that a SUSPECT firm's drop
+  is real; mark that run OK, record the firm's changes, rewrite the report.
 - `orbit demo`: write `reports/demo-week1.html` and `reports/demo-week2.html`
   from fictional data in a throwaway database, one report per week.
 
@@ -476,6 +478,26 @@ The `orbit` command, built with Typer. `orbit run` follows the run flow above.
 - `save_snapshot` handles the records an adapter returned: partner filter,
   health check, store, then commit.
 - `record_events` diffs the run and stores the events.
+
+**`orbit confirm-drop <firm>` (`confirm_drop`).** The health check holds back
+any drop over 30%, because it's usually a broken scrape. Sometimes it's real:
+in Dec 2026 Weil was winding down and lost 29 of 91 partners in a month. A
+person who has checked this runs `orbit confirm-drop weil`:
+- It only accepts the firm's **latest** run, and only if it's SUSPECT. If a
+  later run is already OK, it has been diffed against the older snapshot, so
+  confirming an earlier run would record the same departures twice.
+- The run's status becomes OK, and its message records the decision: "Drop
+  confirmed by a person on <date> (was: <health check message>)".
+- `diff.diff_confirmed_firm` diffs **that firm only** against its last OK
+  run. The run's other firms already have their events stored, so diffing the
+  whole run again would duplicate them. For move matching, it adds this run's
+  own stored LEFT/JOINED events to the usual 4-week window (which only covers
+  earlier runs), so a departure can pair with a join at another firm in the
+  same run. Listed-at-two-firms flags are kept only if they involve this firm.
+- A MOVED that pairs with an event already stored in this run replaces it,
+  as it would have during the run, so nobody appears twice.
+- The report is rewritten. Earlier SUSPECT runs stay SUSPECT, and the next
+  `orbit run` diffs against the confirmed snapshot.
 
 `orbit report` and `orbit demo` are described below. Options: `--config`
 (default `config/firms.yaml`), `--db` (default `data/orbit.db`), `--output`
