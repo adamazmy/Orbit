@@ -97,6 +97,16 @@ class Fetcher:
         self._cache(firm_id, "GET", full_url, response)
         return response
 
+    def post(
+        self, firm_id: str, url: str, params: dict[str, Any] | None = None
+    ) -> httpx.Response:
+        """POST with an empty body (filters in the query string), as Kirkland's own page does."""
+        full_url = build_url(url, params)
+        self._check_robots(full_url)
+        response = self._send("POST", full_url)
+        self._cache(firm_id, "POST", full_url, response)
+        return response
+
     def post_json(
         self,
         firm_id: str,

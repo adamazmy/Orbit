@@ -17,3 +17,33 @@ def test_params_are_added_to_an_existing_query():
 def test_list_params_repeat_the_key():
     url = build_url("https://example.com/search", {"p": ["305", "306"]})
     assert url == "https://example.com/search?p=305&p=306"
+
+
+def test_post_sends_an_empty_body_after_checking_robots(tmp_path):
+    import httpx
+
+    from orbit.fetch import Fetcher
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /private/\n")
+        return httpx.Response(200, json={"ok": True})
+
+    with Fetcher(
+        "OrbitBot/test", run_id=1, cache_root=tmp_path, min_delay=0
+    ) as fetcher:
+        fetcher.client = httpx.Client(
+            transport=httpx.MockTransport(handler),
+            headers={"User-Agent": "OrbitBot/test"},
+        )
+        response = fetcher.post("firm", "https://example.com/api/lawyers", {"page": 2})
+
+    assert response.json() == {"ok": True}
+    robots, post = seen
+    assert robots.url.path == "/robots.txt"
+    assert post.method == "POST" and post.content == b""
+    assert str(post.url) == "https://example.com/api/lawyers?page=2"
+    assert any(tmp_path.rglob("*"))  # the response was cached
