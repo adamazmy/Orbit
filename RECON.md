@@ -125,9 +125,19 @@ Recon 23 Dec 2026, 15:17–15:30, curl with Orbit's User-Agent: 4 requests (3, t
 - **Profile pages (allowed)**, e.g. `/professionals/partners-and-counsel/douglas-p-warner`: name in `<h1>` (split with `<br>`); title = first `.contact-block .detail-label` ("Partner"); practices = links in `.practices-block` (`/practices/transactional/private-equity-ma` "Private Equity M&A", `/practices/transactional/mergers-acquisitions` "Mergers & Acquisitions"); offices = `/locations/` links in `.detail-row-1` (empty on Warner's page). The page also shows a phone, an email, a photo, a vCard link and the bio: never read.
 - **Approach (approved 23 Dec):** read the sitemap weekly; fetch only profiles that are new or whose `lastmod` changed; keep what each profile said in a local memory file (`data/cache/paul-weiss-profiles.json`). First run ~565 requests (~20 min); then ~1 + 40–100 a week. A cap (`max_profile_fetches: 600`) fails the firm rather than re-crawling everything if every date changes at once.
 
+## 10. Kirkland & Ellis — BUILD (JSON API behind the directory)
+
+Recon 23 Dec 2026, 15:58–16:10, curl with Orbit's User-Agent: 5 requests (3, then 2 more approved). HTTP 200 throughout, served by Cloudflare, **no challenge**. robots.txt only disallows PDF/vCard formats, `/_Incapsula_Resource*` and one campaign path.
+
+- `/lawyers` is a Vue app (`#people-search-app`). Filter options are in the page HTML with GUIDs: level **Partner** `9ff51805-f16d-4d64-9794-6cff75200182`; practices **Mergers & Acquisitions** `a83a26da-914b-43c9-9e89-c1f1f10512a9`, **Private Equity** `49feb2b2-1a41-4763-8817-9aa9a6e93cb3`.
+- The app (`main.bundle…js`) POSTs to **`/api/sitecore/ProfessionalsApi/Lawyers?practice=<GUID>&level=<GUID>&page=N`** with an empty body. One practice per query. Response: `{Results: [...], TotalSearchResults: N}`, 10 per page. `&loadAll=true` returns every page up to `page` in one response.
+- Each result: `Name` (with ", P.C." where applicable), `Position`, `Url` (`/lawyers/<letter>/<slug>`), `Offices[].Name`. Also `Email`, `ImageUrl` and office phone numbers: never read.
+- Counts, 23 Dec: M&A **527**, PE **599**, overlap 501, **625 unique partners**; all titled Partner, all with an office (New York 272, Chicago 207, London 129, Houston 129...).
+- **Expected: 625 partners.** First live run (run 21): 625, OK. Its first snapshot matched 5 recent Weil departures (Ramona Y. Nee, Emily E. Willey, Jakub Wronski, Larissa T. Lucas, Michael D. Messina) as possible moves.
+
 ## Others — not assessed
 
-Kirkland & Ellis, Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 

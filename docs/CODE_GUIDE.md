@@ -4,9 +4,9 @@ A plain-English walkthrough of the code, for someone reading it for the first
 time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
-Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell and
-Paul Weiss**. `orbit run` fetches Cravath, Weil, Milbank, Sullivan & Cromwell
-and Paul Weiss,
+Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell, Paul
+Weiss and Kirkland**. `orbit run` fetches Cravath, Weil, Milbank, Sullivan &
+Cromwell, Paul Weiss and Kirkland,
 keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
@@ -156,7 +156,8 @@ including database keys), `name`, `enabled`, a `status` and, unless the firm is
 ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
-- **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss.
+- **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss,
+  Kirkland.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -244,6 +245,10 @@ the scraping rules are enforced in one place:
 Two error types tell the run what to do with a firm: `FetchBlocked` (robots.txt
 or HTTP 401/403, so the firm is BLOCKED) and `FetchFailed` (anything else, so the
 firm is FAILED).
+
+`post(firm_id, url, params)` sends a POST with an **empty body** and the
+filters in the query string, which is what Kirkland's own page does. It has
+the same robots.txt check, delay, retries and caching as `get`.
 
 `post_json(..., robots_gate_url=...)` is the documented exception for Davis
 Polk. Its search API lives on algolia.net, so we check davispolk.com's
@@ -514,6 +519,35 @@ the profile fields, that menu links and the bio are never read, that a second
 run fetches only the sitemap, that a changed date refetches just that
 profile, that a profile gone from the sitemap is dropped, the fetch cap, and
 that progress is saved when a profile fails.
+
+### `orbit/adapters/kirkland.py`
+Kirkland's directory (`/lawyers`) is a Vue app that POSTs its filters to
+`/api/sitecore/ProfessionalsApi/Lawyers` (allowed by robots.txt) and reads
+`Results` and `TotalSearchResults` from the JSON.
+
+Non-obvious decisions:
+- **One request per practice.** The site filters by a single practice at a
+  time, so the adapter queries each practice in `firms.yaml` (with `level` =
+  Partner) and merges by profile URL, like Milbank. Each person gets the
+  practices whose query returned them.
+- **`loadAll=true` with a high `page`.** Results come 10 to a page, but the
+  site's own "load everything up to page N" switch returns all of them in one
+  response. `load_all_pages: 100` covers up to 1,000 per practice; the unique
+  count must equal `TotalSearchResults`, so if the firm ever outgrows that,
+  the firm fails rather than looking short.
+- **Empty-body POST** via `fetcher.post`, as the site sends it.
+- `person_key` is the profile path after `/lawyers/` (e.g. `a/abbassi-rajab`).
+- Names keep Kirkland's ", P.C." suffix as shown; name normalisation already
+  drops it, so "Ramona Y. Nee, P.C." matches "Ramona Nee".
+- Results also carry an email, a photo and office phone numbers: never read.
+
+### `tests/test_adapter_kirkland.py` and `tests/fixtures/kirkland/`
+Two fictional partners (Rowan T. Placeholder, P.C. and Blair Example) in the
+23 Dec response shape, without email or phone; the photo paths are fictional
+so the tests can check they never reach a record. Also checks one load-all
+request per practice, the merge, and the completeness check.
+`tests/test_fetch.py` checks `Fetcher.post` against a mock transport: robots.txt
+first, then a POST with an empty body, cached.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three
