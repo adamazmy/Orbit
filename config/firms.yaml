@@ -128,9 +128,26 @@ firms:
 
   - id: paul-weiss
     name: Paul, Weiss, Rifkind, Wharton & Garrison
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.paulweiss.com/professionals
+    source:
+      # The directory's search (/umbraco/surface/lawyerssearch/...) is under
+      # /umbraco/, which robots.txt disallows: never used. The sitemap and the
+      # profile pages are allowed. Recon 23 Dec: RECON.md section 9.
+      sitemap_url: https://www.paulweiss.com/sitemap.xml
+      profile_prefix: https://www.paulweiss.com/professionals/partners-and-counsel/
+      # What each profile said last time, so only new or changed profiles are
+      # fetched (local only: data/ is gitignored).
+      profile_cache: data/cache/paul-weiss-profiles.json
+      # If more than this many profiles need fetching in one run, fail instead
+      # (first run: ~563).
+      max_profile_fetches: 600
+      position_title: Partner
+      # Practice links on the profile ("Practices & Industries"), keyed by path.
+      practices:
+        /practices/transactional/mergers-acquisitions: Mergers & Acquisitions
+        /practices/transactional/private-equity-ma: Private Equity M&A
 
   - id: milbank
     name: Milbank
