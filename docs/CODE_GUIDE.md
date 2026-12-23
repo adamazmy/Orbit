@@ -18,6 +18,9 @@ Commands:
   network.
 - `orbit confirm-drop <firm>`: a person has checked that a SUSPECT firm's drop
   is real; mark that run OK, record the firm's changes, rewrite the report.
+- `orbit dissolve <firm>`: a firm marked DISSOLVED in `firms.yaml` has closed;
+  record its remaining partners as departures, link them to moves, rewrite
+  the report.
 - `orbit demo`: write `reports/demo-week1.html` and `reports/demo-week2.html`
   from fictional data in a throwaway database, one report per week.
 
@@ -104,6 +107,14 @@ and JOINED, not a MOVED. Bracketed former names such as "(née …)" are
 removed, but they're never used to match. A fix would need another identifier
 (e.g. a bar number), which we don't collect.
 
+- **A dissolved firm's departures** (recorded by `orbit dissolve`, marked
+  `details["firm_dissolved"]`) stay open for matching for 90 days
+  (`DISSOLVED_MATCH_WINDOW_DAYS`) instead of 28, because a closing firm's
+  partners resettle over months. `unmatched_recent_events` reads the 90-day
+  window once, keeps ordinary events only if they're also in the 28-day
+  window, and checks MOVED links across the whole 90 days so an old departure
+  that already moved is never reused.
+
 **Listed at two firms** is flagged in every run while it lasts, including a
 firm's first (baseline) run, because it's a state worth checking, not a change.
 
@@ -170,6 +181,10 @@ which the report links from that firm's data health row.
   robots.txt, so no adapter was written (evidence in
   `docs/evidence/paulhastings-vercel-429.txt`).
 - **OUT_OF_SCOPE**: Quinn Emanuel (no transactional M&A practice).
+- **DISSOLVED** (for a firm that has closed; none yet): needs `enabled: false`,
+  a `reason` and a `dissolved_on` date. The firm isn't fetched, the report
+  labels it "Firm dissolved" and stops showing its old partner list, and
+  `orbit dissolve <firm>` records its closure once (see `orbit/cli.py`).
 
 The `source:` block holds everything firm-specific an adapter needs (listing
 URLs, Algolia app id and index, Cravath's position and practice IDs, Weil's
@@ -192,7 +207,7 @@ Data shapes, validated with pydantic.
 - `FirmConfig` / `OrbitConfig`: the shape of `firms.yaml`. Validation catches
   config mistakes at startup: an enabled firm whose status isn't ACTIVE (that
   could scrape a BLOCKED firm by accident), a non-ACTIVE firm with no reason,
-  or a duplicate firm id.
+  or a duplicate firm id, or a DISSOLVED firm without a `dissolved_on` date.
 - `load_config()`: reads the YAML and validates it.
 
 ### `orbit/store.py`
@@ -699,6 +714,32 @@ person who has checked this runs `orbit confirm-drop weil`:
 - The report is rewritten. Earlier SUSPECT runs stay SUSPECT, and the next
   `orbit run` diffs against the confirmed snapshot.
 
+Adding events to a run that already has some is shared with `orbit dissolve`
+through `save_replacing`.
+
+**`orbit dissolve <firm>` (`dissolve_firm`).** For a firm that has closed, like
+Weil at the end of 2026. A person first edits `firms.yaml`: `enabled: false`,
+`status: DISSOLVED`, a `reason` and `dissolved_on` (e.g. `2027-01-01`). Then
+`orbit dissolve weil`:
+- Refuses unless the firm is DISSOLVED in config (so it can't close a live
+  firm by mistake), has an OK snapshot, and hasn't been dissolved already
+  (`store.has_dissolution_events`).
+- Attaches the events to the **latest run**, so they appear in the current
+  report. `diff.diff_dissolved_firm` does three things:
+  1. a LEFT for every partner in the firm's last OK snapshot, marked
+     `firm_dissolved` with the date;
+  2. pairs those with recent JOINED events at other firms, including this
+     run's, by the usual MOVED / POSSIBLE_MOVE rules;
+  3. for anyone still unpaired who is listed at another firm in this run, a
+     POSSIBLE_MOVE marked `listed_elsewhere`. Only names that would pass as an
+     automatic move count here: rehearsing on Weil, the looser 85 threshold
+     paired "Chris Welty" with "Christopher J. Kelly" (88).
+- After that, the departures stay open for 90 days, so partners who appear at
+  a tracked firm later are still linked to the closed firm.
+- Rehearsed on a copy of the real database (23 Dec): 62 LEFT, plus
+  POSSIBLE_MOVEs for Douglas P. Warner (Paul Weiss) and James L. Bromley
+  (S&C).
+
 `orbit report` and `orbit demo` are described below. Options: `--config`
 (default `config/firms.yaml`), `--db` (default `data/orbit.db`), `--output`
 (default `reports/latest.html`; for the demo, a folder, default `reports/`), and `-v`
@@ -731,7 +772,10 @@ sits above it. Sections, top to bottom:
    run's partner count, the date of its last OK collection
    (`last_success_dates`), and a badge in recruiter wording (`STATUS_LABELS`):
    Collected, Suspect, Failed, Blocked (unable to collect), Out of scope, Not
-   yet assessed. Suspect and Failed add "(showing last good data)" when the
+   yet assessed, Firm dissolved. A DISSOLVED firm (from config) is left out of
+   this run's firm list in `build_report_data`, so it shows its config status
+   and reason, and its old partner list and header chip disappear; its
+   departures still show under Changes as "Left · Firm dissolved". Suspect and Failed add "(showing last good data)" when the
    partners table falls back to an earlier list. The technical status code
    stays in `status`; the reason and the firm's `evidence_url` from config are
    tucked into an expandable `<details>` per row. Above the rows,

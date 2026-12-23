@@ -50,7 +50,7 @@ pip install -e ".[dev]"
 2. Open it the same way (`start reports\latest.html` on Windows).
 3. Run `orbit run` again a week later to see real changes. `orbit report` rebuilds the page from the database without fetching anything.
 
-Then: `python -m pytest` runs all 229 tests offline.
+Then: `python -m pytest` runs all 241 tests offline.
 
 The first live `orbit run` records a baseline: there is nothing to compare it with yet, so changes appear from the second run onward. Real partner lists change slowly, so `orbit demo` plays two fictional weeks through the same pipeline and writes a report after each one. Each carries a banner saying which week it is. The demo uses a temporary database and never touches `data/orbit.db`.
 
@@ -112,7 +112,7 @@ Requests per run exclude the one robots.txt read per site.
 
 How accuracy is protected:
 - **Completeness checks in each adapter.** Every adapter compares what it collected with the total the site itself reports (for example Cravath's `total`, Weil's `TotalCount`, Kirkland's `TotalSearchResults`, Latham's `totalCount`), per practice where it queries practices separately. If they differ, the firm is marked FAILED, not stored as a short list.
-- **Health check.** A firm with 0 partners, or a drop of more than 30% against its last OK run, is marked SUSPECT and produces no change events that run. The report then shows its last good list, labelled as such. When the drop is real (Weil's wind-down), a person confirms it with `orbit confirm-drop <firm>`, and only then are the departures recorded.
+- **Health check.** A firm with 0 partners, or a drop of more than 30% against its last OK run, is marked SUSPECT and produces no change events that run. The report then shows its last good list, labelled as such. When the drop is real (Weil's wind-down), a person confirms it with `orbit confirm-drop <firm>`, and only then are the departures recorded. When a firm closes altogether, it is marked DISSOLVED in config and `orbit dissolve <firm>` records its remaining partners as departures once, keeping them open for move matching for 90 days instead of 28, since a closing firm's partners resettle over months.
 - **Diffs against the last OK run**, not simply the previous run, so one bad run doesn't create false joins and departures.
 - **Cross-firm moves.** A move is only asserted automatically when the names score 92 or more and the normalised first and last names are identical. Weaker matches (85 or more) are shown under "Needs review", and the underlying LEFT and JOINED are kept. When a new firm's first snapshot contains someone who recently left a tracked firm, that is also flagged for review as a possible move: the first snapshots of Kirkland, Skadden and Latham flagged 12 recent Weil departures this way.
 - **Milbank's practice filters combine with AND, not OR.** Three filters at once returned 9 partners, not 59, so the adapter queries each practice separately and merges.
