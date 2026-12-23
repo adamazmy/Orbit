@@ -1,0 +1,23 @@
+Captured: 23/12/2026 16:16-16:22 UTC. Same machine, same User-Agent:
+OrbitBot/0.1 (partner-market research; weekly; +https://github.com/adamazmy/Orbit)
+
+1) curl.exe GET https://www.gibsondunn.com/robots.txt -> HTTP 200 (222 bytes, Yoast block: Disallow /?s=, /page/*/?s=, /search/)
+
+2) curl.exe GET https://www.gibsondunn.com/lawyers/ (redirects to /people/) -> response headers:
+HTTP/2 301 
+server: nginx
+x-pantheon-styx-hostname: styx-us-a-766cdc7884-zws8d
+x-redirect-by: Safe Redirect Manager
+x-served-by: cache-chi-kigq8000098-CHI, cache-lon4254-LON, cache-lon4256-LON, cache-lon4256-LON
+x-cache: HIT, MISS, MISS, MISS
+x-cache-hits: 3, 0, 0, 0
+HTTP/2 200 
+server: nginx
+x-pantheon-styx-hostname: styx-us-a-766cdc7884-m5mrn
+x-served-by: cache-chi-kigq8000113-CHI, cache-lon4269-LON, cache-lon4256-LON, cache-lon4256-LON
+x-cache: HIT, MISS, MISS, MISS
+x-cache-hits: 4, 0, 0, 0
+
+3) Orbit's fetcher (httpx on Python's OpenSSL), GET https://www.gibsondunn.com/robots.txt -> HTTP 403, content-type text/html, page title '403 - Forbidden'.
+   Orbit run 24 therefore treated the whole site as disallowed and marked the firm BLOCKED.
+   Not bypassed: no browser, curl or TLS impersonation.

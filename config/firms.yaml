@@ -144,8 +144,25 @@ firms:
   - id: gibson-dunn
     name: Gibson, Dunn & Crutcher
     enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    status: BLOCKED
+    reason: "Edge (Pantheon) returns 403 to Orbit's fetcher even on robots.txt; curl from the same machine gets 200. Not bypassed."
+    evidence_url: https://github.com/adamazmy/Orbit/blob/phase-2/docs/evidence/gibsondunn-403.txt
+    directory_url: https://www.gibsondunn.com/people/
+    source:
+      # The /people/ page (WP Grid Builder) filters through this endpoint; the
+      # filters go in the query string. Recon 23 Dec: RECON.md section 13.
+      ajax_url: https://www.gibsondunn.com/?wpgb-ajax=refresh
+      permalink: https://www.gibsondunn.com/people/
+      grid_id: archivePeople
+      facet_ids: [18, 42, 34]        # title, practices, load more
+      title_value: 000_partner       # the Title filter's value for Partner
+      profile_prefix: https://www.gibsondunn.com/lawyer/
+      # Practice filter values -> names Orbit shows. One query each, merged by
+      # profile URL (23 Dec: M&A had 192 partners).
+      practices:
+        mergers-and-acquisitions: Mergers and Acquisitions
+        private-equity: Private Equity
+      page_size: 20                  # the site's "Load more" step
 
   - id: paul-hastings
     name: Paul Hastings

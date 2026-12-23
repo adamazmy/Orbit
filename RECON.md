@@ -156,9 +156,20 @@ Recon 23 Dec 2026, 16:07–16:20, curl with Orbit's User-Agent: 5 requests (robo
 - Counts, 23 Dec: 1,179 partners firm-wide; practice facet M&A 393, PE 304. The in-scope query returned **444 results = 374 people**: each person is indexed once per site language (en 374, de 32, fr 14, zh 10, it 5, es 4, ja 3, ko 2), so merge by slug and keep `/en/`. 2 have no office.
 - **Expected: 374 partners.** First live run (run 23): 374, OK, 2 requests. New flags: POSSIBLE_MOVE Irina Tsveklova Mensing (Weil → Latham); LISTED_AT_TWO_FIRMS Ryan McCarthy (Kirkland / Latham, likely two people with the same name).
 
+## 13. Gibson, Dunn & Crutcher — BLOCKED (Pantheon edge 403 to Orbit's fetcher)
+
+Recon 23 Dec 2026, 16:16–16:22, curl with Orbit's User-Agent: 5 requests (2, then 3 more approved). All HTTP 200 for curl (Pantheon + Fastly), no challenge page. robots.txt (Yoast) disallows only `/?s=`, `/page/*/?s=` and `/search/`.
+
+- `/lawyers/` redirects to `/people/`: WordPress with **WP Grid Builder** (grid `archivePeople`). It server-renders 20 of 2,380 cards; filters and "Load more" run in the browser. Query-string filters on `/people/` itself are ignored.
+- Each card: name, title, primary practice, then a contact block with email, phone and office. Only name, title, office and URL would be read.
+- The page POSTs a form field `wpgb` = `{"is_main_query":false,"main_query":[],"permalink":"https://www.gibsondunn.com/people/","facets":[...],"lang":"","id":"archivePeople","is_template":true}` to **`/?wpgb-ajax=refresh`**, with filters in the query string: `_people_title=000_partner` (Partner; also returns "Chair & Managing Partner"), `_people_practices=mergers-and-acquisitions` / `private-equity`, and `_people_load_more=20, 40...`. Answer: JSON `{total, posts (HTML), facets}`.
+- Counts, 23 Dec: M&A **192** partners (10 pages of 20). PE not counted.
+- **Blocked for Orbit's fetcher (found in live run 24):** Orbit's fetcher (httpx on Python's OpenSSL) gets **403 Forbidden** on `/robots.txt`, while curl.exe from the same machine with the same User-Agent got 200 minutes earlier. Like Davis Polk (section 2), the difference is the client, not the request. A 403 robots.txt means keep out, so the run marked the firm BLOCKED and never called the directory endpoint. **Not bypassed:** no browser, curl or TLS impersonation. Status BLOCKED in `config/firms.yaml`; adapter and tests kept.
+- Evidence: [docs/evidence/gibsondunn-403.txt](docs/evidence/gibsondunn-403.txt).
+
 ## Others — not assessed
 
-Skadden, Gibson Dunn, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Skadden, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 

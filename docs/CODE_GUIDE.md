@@ -163,10 +163,12 @@ which the report links from that firm's data health row.
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
   returns 403 to non-browser TLS clients even with honest headers; evidence in
-  `docs/evidence/davispolk-curl-200.txt`). Their `source:` blocks are kept so
+  `docs/evidence/davispolk-curl-200.txt`) and Gibson Dunn (the same kind of
+  Pantheon 403, even on robots.txt; evidence in
+  `docs/evidence/gibsondunn-403.txt`). Their `source:` blocks are kept so
   they can be switched back on if the block is lifted.
 - **OUT_OF_SCOPE**: Quinn Emanuel (no transactional M&A practice).
-- **NOT_ASSESSED**: the other eight.
+- **NOT_ASSESSED**: Skadden and Paul Hastings.
 
 The `source:` block holds everything firm-specific an adapter needs (listing
 URLs, Algolia app id and index, Cravath's position and practice IDs, Weil's
@@ -250,6 +252,9 @@ firm is FAILED).
 `post(firm_id, url, params)` sends a POST with an **empty body** and the
 filters in the query string, which is what Kirkland's own page does. It has
 the same robots.txt check, delay, retries and caching as `get`.
+
+`post_form(firm_id, url, form, params)` sends form fields (Gibson Dunn's Grid
+Builder endpoint); same robots.txt check, delay, retries and caching.
 
 `post_json(..., robots_gate_url=...)` is the documented exception for Davis
 Polk and Latham (Coveo; see the Latham adapter below).
@@ -608,6 +613,28 @@ language merge, the field list (no email, phone, image, excerpts), the query,
 the token-then-query order gated on lw.com's robots.txt, paging, the
 completeness check and a bad token response. `tests/test_fetch.py` checks that
 extra headers are sent but never cached.
+
+### `orbit/adapters/gibson_dunn.py` (firm BLOCKED)
+Built and tested offline, but the firm is **BLOCKED**: Gibson Dunn's edge
+returns 403 to Orbit's fetcher, even on robots.txt (RECON.md section 13). The
+fetcher treats a 403 robots.txt as "keep out", so the first live run marked the
+firm BLOCKED without touching the directory. The adapter stays so the firm can
+be switched back on with `enabled: true` if the block is lifted.
+
+How it works: `/people/` uses WP Grid Builder, which filters in the browser. The
+adapter does what the page does: POST a form field `wpgb` (the grid id and facet
+ids as JSON) to `/?wpgb-ajax=refresh`, with `_people_title=000_partner` and
+`_people_practices=<practice>` in the query string. The JSON answer has `total`
+and `posts` (the HTML of 20 cards); "Load more" adds `_people_load_more=20, 40...`.
+One query per practice, merged by profile URL. Cards are parsed with
+selectolax: name, first title span, and the office lines of the contact block
+(only text that is not inside a link, so the email and phone are never read).
+
+### `tests/test_adapter_gibson_dunn.py` and `tests/fixtures/gibson_dunn/`
+Two fictional partners in the 23 Dec response shape; the contact links read
+"REDACTED" and the tests check that text never reaches a record. Also checks
+the form field, query string, merge, load-more paging, completeness and that an
+empty answer fails. `tests/test_fetch.py` checks `Fetcher.post_form`.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three
