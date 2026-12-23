@@ -499,3 +499,24 @@ def test_look_alike_name_elsewhere_is_not_flagged_when_firm_dissolves(conn):
     _, events = dissolve_firm(conn, dissolved("alpha"))
 
     assert [e for e in events if e.type == "POSSIBLE_MOVE"] == []
+
+
+def test_look_alike_name_in_first_snapshot_is_not_flagged(conn):
+    play_run(conn, {"alpha": staff("alpha", 5) + [partner("alpha", "Chris Welty")]})
+    play_run(conn, {"alpha": staff("alpha", 5)})
+    look_alike = partner("omega", "Christopher J. Kelly")
+    _, events = play_run(
+        conn, {"alpha": staff("alpha", 5), "omega": staff("omega", 5) + [look_alike]}
+    )
+    assert events == []
+
+
+def test_added_surname_in_first_snapshot_is_still_flagged(conn):
+    # Like Irina Tsveklova, listed at Latham as "Irina Tsveklova Mensing".
+    play_run(conn, {"alpha": staff("alpha", 5) + [partner("alpha", "Irma Fictional")]})
+    play_run(conn, {"alpha": staff("alpha", 5)})
+    renamed = partner("omega", "Irma Fictional Placeholder")
+    _, events = play_run(
+        conn, {"alpha": staff("alpha", 5), "omega": staff("omega", 5) + [renamed]}
+    )
+    assert [e.type for e in events] == ["POSSIBLE_MOVE"]

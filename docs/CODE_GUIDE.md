@@ -93,13 +93,21 @@ middle name present at one firm only doesn't block a match.
   another firm shortly before a firm was first collected would never pair.
   `diff.baseline_moves` compares every first-snapshot partner with the
   departures still open (`open_departures`: this run's LEFTs plus those from
-  the last 28 days not already paired). A match scoring 85 or more becomes a
-  **POSSIBLE_MOVE** with `details["first_snapshot"] = True`, never a MOVED,
+  the last 28 days not already paired). A match that passes
+  `is_listing_match` becomes a **POSSIBLE_MOVE** with `details["first_snapshot"] = True`, never a MOVED,
   even for an exact name: we know they left one firm recently and are listed
   at the other, not when they joined it. Each departure and each person is
   used once. The report words it "listed at <firm> when Orbit first collected
   it". Found when Paul Weiss was added: Luke E. Laumann had left Weil a week
   earlier.
+- **Whole-list checks are stricter** (`is_listing_match`). Comparing a
+  departure against every partner another firm lists (hundreds of names)
+  turns up look-alikes the usual 85 review threshold lets through: "Chris
+  Welty" vs "Christopher J. Kelly" scores 88. So first-snapshot and
+  `orbit dissolve` listed-elsewhere matches must pass as an automatic move,
+  or score 100 (every word of one name is in the other, as with a surname
+  added after marriage: "Irina Tsveklova" vs "Irina Tsveklova Mensing").
+  All 13 first-snapshot flags already in the database pass this rule.
 
 **Known limitation: name changes.** Matching is by name, so a partner whose
 name changes while moving (e.g. after marriage) shows up as a separate LEFT
@@ -731,9 +739,10 @@ Weil at the end of 2026. A person first edits `firms.yaml`: `enabled: false`,
   2. pairs those with recent JOINED events at other firms, including this
      run's, by the usual MOVED / POSSIBLE_MOVE rules;
   3. for anyone still unpaired who is listed at another firm in this run, a
-     POSSIBLE_MOVE marked `listed_elsewhere`. Only names that would pass as an
-     automatic move count here: rehearsing on Weil, the looser 85 threshold
-     paired "Chris Welty" with "Christopher J. Kelly" (88).
+     POSSIBLE_MOVE marked `listed_elsewhere`, using the stricter
+     `is_listing_match` (see "Matching people across firms"): rehearsing on
+     Weil, the looser 85 threshold paired "Chris Welty" with "Christopher J.
+     Kelly" (88).
 - After that, the departures stay open for 90 days, so partners who appear at
   a tracked firm later are still linked to the closed firm.
 - Rehearsed on a copy of the real database (23 Dec): 62 LEFT, plus

@@ -145,6 +145,19 @@ def is_auto_match(name_a: str, name_b: str, score: float) -> bool:
     return score >= AUTO_MATCH_SCORE and a[0] == b[0] and a[-1] == b[-1]
 
 
+def is_listing_match(name_a: str, name_b: str, score: float) -> bool:
+    """Strict enough to compare one departure against whole firm lists.
+
+    Checking against every partner a firm lists (hundreds of names) turns up
+    look-alikes that the usual review threshold of 85 lets through: "Chris
+    Welty" vs "Christopher J. Kelly" scores 88. So the name must pass as an
+    automatic move, or score 100, meaning every word of one name is in the
+    other (e.g. a surname added after marriage: "Irina Tsveklova" vs
+    "Irina Tsveklova Mensing").
+    """
+    return score >= 100 or is_auto_match(name_a, name_b, score)
+
+
 def match_moves(events: list[Event], earlier: list[Event] | None = None) -> list[Event]:
     """Pair LEFT (firm A) with JOINED (firm B) for the same person.
 
@@ -323,8 +336,9 @@ def baseline_moves(
     pair. Also used when a firm dissolves, for partners already listed at
     another firm. We know they left A and are listed at B, but not when they
     joined B, so this is only ever flagged for review, even for an exact name
-    match. `marker` is set to True in the flag's details so the report can say
-    which case it is.
+    match. Names must pass `is_listing_match`, not just the review score,
+    because a whole list holds many look-alikes. `marker` is set to True in
+    the flag's details so the report can say which case it is.
     """
     candidates = []
     for i, left in enumerate(departures):
@@ -333,7 +347,7 @@ def baseline_moves(
                 continue
             for record in records:
                 score = name_score(left.name, record.name)
-                if score >= REVIEW_MATCH_SCORE:
+                if is_listing_match(left.name, record.name, score):
                     candidates.append((-score, i, firm_id, record.person_key, record))
     used: set[object] = set()
     flags = []
@@ -383,9 +397,9 @@ def diff_dissolved_firm(
     1. A LEFT for every partner in its last good snapshot.
     2. Those pair with recent JOINED events elsewhere by the usual rules
        (MOVED or POSSIBLE_MOVE), including this run's stored ones.
-    3. Anyone still unpaired but listed at another firm in this run under a
-       name that would pass as an automatic move is flagged POSSIBLE_MOVE
-       (listed_elsewhere), never asserted.
+    3. Anyone still unpaired but listed at another firm in this run (by
+       `is_listing_match`) is flagged POSSIBLE_MOVE (listed_elsewhere), never
+       asserted.
     """
     last = store.get_observations(conn, snapshot_run_id, firm_id)
     departures = dissolution_events(firm_id, last, dissolved_on)
@@ -401,16 +415,7 @@ def diff_dissolved_firm(
         if row["status"] == "OK" and row["firm_id"] != firm_id
     }
     unpaired = unpaired_departures(events)
-    listed = baseline_moves(others, unpaired, marker="listed_elsewhere")
-    # Checking a whole firm against every other list invites look-alikes
-    # ("Chris Welty" vs "Christopher J. Kelly" scores 88), so only names that
-    # would pass as an automatic move are flagged here (still for review).
-    strong = [
-        flag
-        for flag in listed
-        if is_auto_match(flag.details["from"]["name"], flag.name, flag.confidence)
-    ]
-    return events + strong
+    return events + baseline_moves(others, unpaired, marker="listed_elsewhere")
 
 
 def unpaired_departures(events: list[Event]) -> list[Event]:

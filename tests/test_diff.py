@@ -212,3 +212,15 @@ def test_different_names_are_not_dual_listings():
         "firm-b": [person("Janet Example", firm="firm-b")],
     }
     assert find_dual_listings(snapshots) == []
+
+
+def test_listing_match_rejects_look_alikes_but_keeps_added_surnames():
+    from orbit.diff import is_listing_match, name_score
+
+    def check(a, b):
+        return is_listing_match(a, b, name_score(a, b))
+
+    assert not check("Chris Welty", "Christopher J. Kelly")
+    assert check("Irina Tsveklova", "Irina Tsveklova Mensing")
+    assert check("Larissa Lucas", "Larissa T. Lucas")
+    assert not check("Jane Doe", "Janet Doe")
