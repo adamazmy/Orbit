@@ -55,6 +55,7 @@ STATUS_LABELS = {
     "SKIPPED": "Not collected (no adapter)",
     "OUT_OF_SCOPE": "Out of scope",
     "NOT_ASSESSED": "Not yet assessed",
+    "DISSOLVED": "Firm dissolved",
 }
 # Added to Suspect / Failed when the report falls back to an earlier list.
 SHOWING_LAST_GOOD = " (showing last good data)"
@@ -66,6 +67,7 @@ COVERAGE_WORDS = {
     "SKIPPED": "not collected",
     "OUT_OF_SCOPE": "out of scope",
     "NOT_ASSESSED": "not yet assessed",
+    "DISSOLVED": "dissolved",
 }
 
 
@@ -104,7 +106,13 @@ def build_report_data(conn, config: OrbitConfig) -> dict[str, Any]:
     }
     if run_id is None:
         return data  # nothing collected yet: the template says so
-    firm_runs = {row["firm_id"]: row for row in store.get_firm_runs(conn, run_id)}
+    # A dissolved firm is shown by its config status, and its old list is not shown.
+    dissolved = {firm.id for firm in config.firms if firm.status == "DISSOLVED"}
+    firm_runs = {
+        row["firm_id"]: row
+        for row in store.get_firm_runs(conn, run_id)
+        if row["firm_id"] not in dissolved
+    }
     events = store.get_events(conn, run_id)
     snapshots = snapshot_runs(conn, run_id, firm_runs)
     notes = stale_notes(run_id, firm_runs, snapshots)
@@ -228,7 +236,12 @@ def describe_event(event: Event, names: dict[str, str]) -> dict[str, Any]:
             label="Joined", where=firm_to, detail=", ".join(details.get("offices", []))
         )
     elif event.type == "LEFT":
-        row.update(label="Left", where=firm_from, detail="Profile no longer listed")
+        detail = (
+            "Firm dissolved"
+            if details.get("firm_dissolved")
+            else "Profile no longer listed"
+        )
+        row.update(label="Left", where=firm_from, detail=detail)
     elif event.type == "OFFICE_CHANGED":
         old, new = details.get("old_offices", []), details.get("new_offices", [])
         row.update(label="Office change", where=firm_to)
@@ -247,11 +260,12 @@ def _describe_review(event: Event, firm_from: str, firm_to: str) -> dict[str, An
     if event.type == "POSSIBLE_MOVE":
         left_name = details.get("from", {}).get("name", "?")
         # A partner found in a firm's first snapshot: we can't say when they joined.
-        arrived = (
-            f"listed at {firm_to} when Orbit first collected it"
-            if details.get("first_snapshot")
-            else f"joined {firm_to}"
-        )
+        if details.get("first_snapshot"):
+            arrived = f"listed at {firm_to} when Orbit first collected it"
+        elif details.get("listed_elsewhere"):
+            arrived = f"already listed at {firm_to} when {firm_from} dissolved"
+        else:
+            arrived = f"joined {firm_to}"
         return {
             "label": "Possible move",
             "where": f"{firm_from} → {firm_to}",

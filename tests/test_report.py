@@ -398,3 +398,77 @@ def test_first_snapshot_possible_move_wording():
     )
     row = describe_event(event, {"firm-a": "Firm A", "firm-b": "Firm B"})
     assert "listed at Firm B when Orbit first collected it" in row["detail"]
+
+
+# --- Dissolved firms -----------------------------------------------------------
+
+
+def test_dissolved_firm_is_labelled_and_its_old_list_hidden(conn):
+    from orbit.cli import dissolve_firm
+
+    run_id = store.create_run(conn)
+    save_snapshot(conn, run_id, "alpha", [_person("alpha", "Ilona Fictional")])
+    save_snapshot(conn, run_id, "omega", [_person("omega", "Jane Example")])
+    record_events(conn, run_id)
+    gone = FirmConfig(
+        id="alpha",
+        name="Alpha LLP",
+        status="DISSOLVED",
+        reason="Partners voted to dissolve the firm.",
+        dissolved_on="2027-01-01",
+    )
+    config = OrbitConfig(
+        user_agent="test",
+        firms=[
+            gone,
+            FirmConfig(id="omega", name="Omega LLP", enabled=True, status="ACTIVE"),
+        ],
+    )
+    dissolve_firm(conn, gone)
+
+    data = build_report_data(conn, config)
+
+    assert [p["name"] for p in data["partners"]] == ["Jane Example"]
+    alpha = next(row for row in data["health"] if row["name"] == "Alpha LLP")
+    assert (alpha["status"], alpha["label"]) == ("DISSOLVED", "Firm dissolved")
+    assert "1 dissolved" in data["coverage"]
+    left = next(row for row in data["changes"] if row["type"] == "LEFT")
+    assert (left["name"], left["detail"]) == ("Ilona Fictional", "Firm dissolved")
+
+
+def _person(firm, name):
+    key = name.lower().replace(" ", "-")
+    return PartnerRecord(
+        name=name,
+        firm_id=firm,
+        title="Partner",
+        offices=["London"],
+        profile_url=f"https://{firm}.test/people/{key}",
+        person_key=key,
+    )
+
+
+def test_listed_elsewhere_possible_move_wording():
+    from orbit.models import Event
+    from orbit.report import describe_event
+
+    event = Event(
+        type="POSSIBLE_MOVE",
+        name="Dorian Fictional",
+        from_firm="alpha",
+        to_firm="omega",
+        details={
+            "from": {"name": "Dorian Fictional"},
+            "to": {},
+            "listed_elsewhere": True,
+        },
+        confidence=100.0,
+        needs_review=True,
+    )
+    row = describe_event(event, {"alpha": "Alpha LLP", "omega": "Omega LLP"})
+    assert "already listed at Omega LLP when Alpha LLP dissolved" in row["detail"]
+
+
+def test_dissolved_status_needs_a_date():
+    with pytest.raises(ValueError):
+        FirmConfig(id="x", name="X", status="DISSOLVED", reason="closed")
