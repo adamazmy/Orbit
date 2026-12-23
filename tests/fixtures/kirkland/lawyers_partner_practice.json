@@ -1,0 +1,36 @@
+{
+  "Results": [
+    {
+      "Offices": [
+        {"Name": "New York", "Url": "/offices/new-york", "ShouldDisplay": true, "IsActive": false, "Target": "_self", "IsExternal": false}
+      ],
+      "Position": "Partner",
+      "Description": null,
+      "AlphaSort": "Placeholder0Rowan",
+      "Name": "Rowan T. Placeholder, P.C.",
+      "Url": "/lawyers/p/placeholder-rowan",
+      "ImageUrl": "/-/media/fictional/placeholder-rowan.jpg",
+      "IsActive": false,
+      "Target": "_self",
+      "IsExternal": false,
+      "ShouldDisplay": true
+    },
+    {
+      "Offices": [
+        {"Name": "London", "Url": "/offices/london", "ShouldDisplay": true, "IsActive": false, "Target": "_self", "IsExternal": false},
+        {"Name": "Paris", "Url": "/offices/paris", "ShouldDisplay": true, "IsActive": false, "Target": "_self", "IsExternal": false}
+      ],
+      "Position": "Partner",
+      "Description": null,
+      "AlphaSort": "Example0Blair",
+      "Name": "Blair Example",
+      "Url": "/lawyers/e/example-blair",
+      "ImageUrl": "/-/media/fictional/example-blair.jpg",
+      "IsActive": false,
+      "Target": "_self",
+      "IsExternal": false,
+      "ShouldDisplay": true
+    }
+  ],
+  "TotalSearchResults": 2
+}

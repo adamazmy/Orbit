@@ -92,9 +92,25 @@ firms:
 
   - id: kirkland
     name: Kirkland & Ellis
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.kirkland.com/lawyers
+    source:
+      # The directory page POSTs its filters to this API (allowed by robots.txt).
+      # Recon 23 Dec: RECON.md section 10.
+      api_url: https://www.kirkland.com/api/sitecore/ProfessionalsApi/Lawyers
+      profile_base_url: https://www.kirkland.com
+      profile_prefix: /lawyers/
+      level_id: 9ff51805-f16d-4d64-9794-6cff75200182   # level = Partner
+      position_title: Partner
+      # The site filters one practice at a time: one request each, merged by
+      # profile URL (23 Dec: M&A 527, PE 599, 625 unique).
+      practices:
+        a83a26da-914b-43c9-9e89-c1f1f10512a9: Mergers & Acquisitions
+        49feb2b2-1a41-4763-8817-9aa9a6e93cb3: Private Equity
+      # Pages hold 10 results; with loadAll=true the API returns every page up
+      # to this one in one response (100 pages = up to 1,000 per practice).
+      load_all_pages: 100
 
   - id: latham
     name: Latham & Watkins
