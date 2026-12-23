@@ -16,7 +16,8 @@ The same normalised name at two firms in one run is flagged LISTED_AT_TWO_FIRMS.
 Rules from PLAN.md: each firm is compared with its last OK snapshot (not just
 the previous run), a firm that isn't OK this run produces no events, and a
 firm's first OK snapshot is a baseline that produces no change events. It
-still counts for the listed-at-two-firms check.
+still counts for the listed-at-two-firms check, and a recent unpaired LEFT
+elsewhere that matches someone in it is flagged POSSIBLE_MOVE (never MOVED).
 
 Known limitation: matching is by name, so a partner whose name changes while
 moving (e.g. after marriage) shows as LEFT + JOINED, not MOVED.
@@ -257,10 +258,12 @@ def diff_run(conn: sqlite3.Connection, run_id: int) -> list[Event]:
     """All events for one run.
 
     Per-firm diffs for OK firms, then cross-firm move matching (this run plus
-    the last 4 weeks), then the listed-at-two-firms check.
+    the last 4 weeks), then recent departures found in a firm's first snapshot,
+    then the listed-at-two-firms check.
     """
     events = []
     snapshots = {}
+    baselines = {}
     for firm_run in store.get_firm_runs(conn, run_id):
         if firm_run["status"] != "OK":
             continue  # SUSPECT / FAILED / BLOCKED / SKIPPED: no events this run
@@ -268,11 +271,62 @@ def diff_run(conn: sqlite3.Connection, run_id: int) -> list[Event]:
         snapshots[firm_id] = store.get_observations(conn, run_id, firm_id)
         previous = store.get_last_ok_run_id(conn, firm_id, before_run_id=run_id)
         if previous is None:
-            continue  # first OK snapshot: baseline only
+            baselines[firm_id] = snapshots[firm_id]  # first OK snapshot: no events
+            continue
         old = store.get_observations(conn, previous, firm_id)
         events.extend(diff_firm(firm_id, old, snapshots[firm_id]))
-    events = match_moves(events, unmatched_recent_events(conn, run_id))
+    earlier = unmatched_recent_events(conn, run_id)
+    events = match_moves(events, earlier)
+    if baselines:
+        events += baseline_moves(baselines, open_departures(events, earlier))
     return events + find_dual_listings(snapshots)
+
+
+def open_departures(events: list[Event], earlier: list[Event]) -> list[Event]:
+    """LEFT events (this run's and recent ones) not yet paired with anyone this run."""
+    paired = {
+        event.details.get("matched_event_id")
+        for event in events
+        if event.type in ("MOVED", "POSSIBLE_MOVE")
+    }
+    recent = [e for e in earlier if e.type == "LEFT" and e.id not in paired]
+    return [e for e in events if e.type == "LEFT"] + recent
+
+
+def baseline_moves(
+    baselines: dict[str, list[PartnerRecord]], departures: list[Event]
+) -> list[Event]:
+    """POSSIBLE_MOVE for a recent departure found in another firm's first snapshot.
+
+    A first snapshot records no JOINED, so a partner who left firm A shortly
+    before firm B was first collected would otherwise never pair. We know they
+    left A recently and are listed at B, but not when they joined B, so this is
+    only ever flagged for review, even for an exact name match.
+    """
+    candidates = []
+    for i, left in enumerate(departures):
+        for firm_id, records in baselines.items():
+            if firm_id == left.from_firm:
+                continue
+            for record in records:
+                score = name_score(left.name, record.name)
+                if score >= REVIEW_MATCH_SCORE:
+                    candidates.append((-score, i, firm_id, record.person_key, record))
+    used: set[object] = set()
+    flags = []
+    for negative_score, i, firm_id, person_key, record in sorted(
+        candidates, key=lambda c: c[:4]
+    ):
+        if i in used or (firm_id, person_key) in used:
+            continue  # each departure, and each person, is used once
+        used.update((i, (firm_id, person_key)))
+        listed = Event(
+            type="JOINED", name=record.name, to_firm=firm_id, details=_person(record)
+        )
+        flag = _link("POSSIBLE_MOVE", departures[i], listed, -negative_score)
+        flag.details["first_snapshot"] = True
+        flags.append(flag)
+    return flags
 
 
 def diff_confirmed_firm(

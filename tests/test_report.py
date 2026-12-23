@@ -381,3 +381,20 @@ def test_demo_writes_one_labelled_report_per_week(tmp_path, monkeypatch):
     assert "DEMO: week 2 of 2, fictional data" in week_2
     assert "Baseline recorded" not in week_2
     assert "Cedar Row LLP · 10 (last good, run 1)" in week_2
+
+
+def test_first_snapshot_possible_move_wording():
+    from orbit.models import Event
+    from orbit.report import describe_event
+
+    event = Event(
+        type="POSSIBLE_MOVE",
+        name="Lukas Fictional",
+        from_firm="firm-a",
+        to_firm="firm-b",
+        details={"from": {"name": "Lukas Fictional"}, "to": {}, "first_snapshot": True},
+        confidence=100.0,
+        needs_review=True,
+    )
+    row = describe_event(event, {"firm-a": "Firm A", "firm-b": "Firm B"})
+    assert "listed at Firm B when Orbit first collected it" in row["detail"]

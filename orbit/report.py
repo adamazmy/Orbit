@@ -246,11 +246,17 @@ def _describe_review(event: Event, firm_from: str, firm_to: str) -> dict[str, An
     details = event.details
     if event.type == "POSSIBLE_MOVE":
         left_name = details.get("from", {}).get("name", "?")
+        # A partner found in a firm's first snapshot: we can't say when they joined.
+        arrived = (
+            f"listed at {firm_to} when Orbit first collected it"
+            if details.get("first_snapshot")
+            else f"joined {firm_to}"
+        )
         return {
             "label": "Possible move",
             "where": f"{firm_from} → {firm_to}",
             "detail": (
-                f"Left {firm_from} as “{left_name}”, joined {firm_to} as “{event.name}” "
+                f"Left {firm_from} as “{left_name}”, {arrived} as “{event.name}” "
                 f"(name match {event.confidence:.0f}%). Check before relying on it."
             ),
             "link": details.get("to", {}).get("profile_url"),

@@ -86,6 +86,17 @@ middle name present at one firm only doesn't block a match.
   the new MOVED records its id as `details["matched_event_id"]`. An event that
   already has a MOVED pointing at it isn't matched again, and two earlier
   events are never paired with each other.
+- **A firm's first snapshot** records no JOINED, so a partner who left
+  another firm shortly before a firm was first collected would never pair.
+  `diff.baseline_moves` compares every first-snapshot partner with the
+  departures still open (`open_departures`: this run's LEFTs plus those from
+  the last 28 days not already paired). A match scoring 85 or more becomes a
+  **POSSIBLE_MOVE** with `details["first_snapshot"] = True`, never a MOVED,
+  even for an exact name: we know they left one firm recently and are listed
+  at the other, not when they joined it. Each departure and each person is
+  used once. The report words it "listed at <firm> when Orbit first collected
+  it". Found when Paul Weiss was added: Luke E. Laumann had left Weil a week
+  earlier.
 
 **Known limitation: name changes.** Matching is by name, so a partner whose
 name changes while moving (e.g. after marriage) shows up as a separate LEFT

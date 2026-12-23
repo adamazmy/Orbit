@@ -292,3 +292,77 @@ def test_confirm_drop_refuses_an_older_suspect_run(conn):
 def test_confirm_drop_refuses_an_unknown_firm(conn):
     with pytest.raises(ConfirmDropError):
         confirm_drop(conn, "no-such-firm")
+
+
+# --- Baseline move matching: departures found in a firm's first snapshot -----
+
+
+def test_departure_found_in_new_firms_first_snapshot_is_a_possible_move(conn):
+    # Like Luke Laumann: leaves Weil, then Paul Weiss is collected for the first time.
+    mover = partner("firm-a", "Lukas Fictional")
+    play_run(conn, {"firm-a": staff("firm-a", 5) + [mover]}, date="2026-12-01")
+    play_run(conn, {"firm-a": staff("firm-a", 5)}, date="2026-12-08")
+    arrived = partner("firm-b", "Lukas Fictional")
+    _, events = play_run(
+        conn,
+        {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5) + [arrived]},
+        date="2026-12-15",
+    )
+    assert [e.type for e in events] == ["POSSIBLE_MOVE"]
+    flag = events[0]
+    assert (flag.from_firm, flag.to_firm) == ("firm-a", "firm-b")
+    assert flag.needs_review and flag.details["first_snapshot"] is True
+
+
+def test_same_run_departure_pairs_with_first_snapshot(conn):
+    mover = partner("firm-a", "Lukas Fictional")
+    play_run(conn, {"firm-a": staff("firm-a", 5) + [mover]})
+    arrived = partner("firm-b", "Lukas Fictional")
+    _, events = play_run(
+        conn, {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5) + [arrived]}
+    )
+    assert sorted(e.type for e in events) == ["LEFT", "POSSIBLE_MOVE"]
+
+
+def test_old_departure_outside_window_is_not_matched(conn):
+    mover = partner("firm-a", "Lukas Fictional")
+    play_run(conn, {"firm-a": staff("firm-a", 5) + [mover]}, date="2026-10-01")
+    play_run(conn, {"firm-a": staff("firm-a", 5)}, date="2026-10-08")
+    arrived = partner("firm-b", "Lukas Fictional")
+    _, events = play_run(
+        conn,
+        {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5) + [arrived]},
+        date="2026-12-15",
+    )
+    assert events == []
+
+
+def test_departure_already_moved_is_not_reused(conn):
+    mover = partner("firm-a", "Lukas Fictional")
+    play_run(
+        conn, {"firm-a": staff("firm-a", 5) + [mover], "firm-b": staff("firm-b", 5)}
+    )
+    # He shows up at firm-b (a MOVED) and also in firm-c's first snapshot.
+    _, events = play_run(
+        conn,
+        {
+            "firm-a": staff("firm-a", 5),
+            "firm-b": staff("firm-b", 5) + [partner("firm-b", "Lukas Fictional")],
+            "firm-c": staff("firm-c", 5) + [partner("firm-c", "Lukas Fictional")],
+        },
+    )
+    types = sorted(e.type for e in events)
+    assert "POSSIBLE_MOVE" not in types
+    assert "MOVED" in types
+
+
+def test_firm_that_is_not_new_gets_no_baseline_flags(conn):
+    play_run(conn, {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5)})
+    mover = partner("firm-a", "Lukas Fictional")
+    play_run(
+        conn, {"firm-a": staff("firm-a", 5) + [mover], "firm-b": staff("firm-b", 5)}
+    )
+    _, events = play_run(
+        conn, {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5)}
+    )
+    assert [e.type for e in events] == ["LEFT"]
