@@ -1,0 +1,33 @@
+{
+  "ResultCount": 2,
+  "HasMoreResults": false,
+  "SearchFilters": {"Skip": 0, "Take": 0},
+  "SearchResults": [
+    {
+      "ID": "{FICTIONAL-0001}",
+      "Name": "Quincy R. Placeholder",
+      "Level": "Partner",
+      "PrimaryPractice": "Mergers and Acquisitions",
+      "PrimaryOffice": {"ID": "{OFFICE-NY}", "Name": "New York", "Url": "/locations/americas/new-york"},
+      "SecondaryOffice": null,
+      "Photo": "/-/media/fictional/placeholder-quincy.jpg",
+      "HideContactInfo": false,
+      "IsRetiredPartner": false,
+      "IsDeceased": false,
+      "Url": "/professionals/p/placeholder-quincy-r"
+    },
+    {
+      "ID": "{FICTIONAL-0002}",
+      "Name": "Marlo  Example",
+      "Level": "Partner",
+      "PrimaryPractice": "Private Equity",
+      "PrimaryOffice": {"ID": "{OFFICE-LDN}", "Name": "London", "Url": "/locations/europe/london"},
+      "SecondaryOffice": {"ID": "{OFFICE-SP}", "Name": "São Paulo", "Url": "/locations/americas/sao-paulo"},
+      "Photo": "/-/media/fictional/example-marlo.jpg",
+      "HideContactInfo": false,
+      "IsRetiredPartner": false,
+      "IsDeceased": false,
+      "Url": "/professionals/e/example-marlo"
+    }
+  ]
+}

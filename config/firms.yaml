@@ -137,9 +137,21 @@ firms:
 
   - id: skadden
     name: Skadden, Arps, Slate, Meagher & Flom
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.skadden.com/professionals
+    source:
+      # The directory page GETs this API (allowed by robots.txt), 5 results a
+      # page. Recon 23 Dec: RECON.md section 14.
+      search_url: https://www.skadden.com/api/sitecore/professionals/search
+      profile_base_url: https://www.skadden.com
+      profile_prefix: /professionals/
+      position_id: 64063c2e-9576-4f66-91fa-166f4bede9b8   # position = Partner
+      position_title: Partner
+      # One query per practice, merged by profile URL (M&A had 127 on 23 Dec).
+      practices:
+        8551cacf-412c-4b5f-bfb4-000000037583: Mergers and Acquisitions
+        8551cacf-412c-4b5f-bfb4-000000037638: Private Equity
 
   - id: gibson-dunn
     name: Gibson, Dunn & Crutcher
