@@ -47,3 +47,35 @@ def test_post_sends_an_empty_body_after_checking_robots(tmp_path):
     assert post.method == "POST" and post.content == b""
     assert str(post.url) == "https://example.com/api/lawyers?page=2"
     assert any(tmp_path.rglob("*"))  # the response was cached
+
+
+def test_post_json_sends_extra_headers_but_never_logs_them(tmp_path):
+    import httpx
+
+    from orbit.fetch import Fetcher
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, json={"ok": True})
+
+    with Fetcher(
+        "OrbitBot/test", run_id=1, cache_root=tmp_path, min_delay=0
+    ) as fetcher:
+        fetcher.client = httpx.Client(transport=httpx.MockTransport(handler))
+        fetcher.post_json(
+            "firm",
+            "https://search.example.com/rest",
+            {"q": ""},
+            robots_gate_url="https://firm.example.com/people",
+            headers={"Authorization": "Bearer secret-token"},
+        )
+
+    robots, post = seen
+    assert robots.url.host == "firm.example.com"  # gated on the firm's own robots.txt
+    assert post.headers["Authorization"] == "Bearer secret-token"
+    cached = "".join(p.read_text() for p in tmp_path.rglob("*") if p.is_file())
+    assert "secret-token" not in cached

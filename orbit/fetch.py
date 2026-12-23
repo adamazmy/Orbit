@@ -114,16 +114,20 @@ class Fetcher:
         body: dict[str, Any],
         params: dict[str, Any] | None = None,
         robots_gate_url: str | None = None,
+        headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         """POST a JSON body after checking robots.txt, and cache the response.
 
         robots_gate_url: check robots.txt for this page instead of the request
         URL. Only for a firm's search API hosted on a third-party domain (Davis
-        Polk's Algolia): we follow the firm's own rules for the page the API powers.
+        Polk's Algolia, Latham's Coveo): we follow the firm's own rules for the
+        page the API powers.
+        headers: extra request headers, e.g. Latham's anonymous search token.
+        They are never written to the cache or the request log.
         """
         full_url = build_url(url, params)
         self._check_robots(robots_gate_url or full_url)
-        response = self._send("POST", full_url, json=body)
+        response = self._send("POST", full_url, json=body, headers=headers)
         self._cache(firm_id, "POST", full_url, response)
         return response
 
