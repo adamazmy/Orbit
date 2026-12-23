@@ -70,6 +70,32 @@ class Event(BaseModel):
     needs_review: bool = False
 
 
+class Announcement(BaseModel):
+    """A lateral-hire release found on a firm's news pages (see orbit/news.py).
+
+    Not a person: headlines often don't name who joined, so it is shown for a
+    recruiter to read and never turned into an event.
+    """
+
+    firm_id: str
+    url: str
+    headline: str
+    # "2026-12-21", or "2026-11" when only the month is known (from the URL).
+    published: str
+
+
+class NewsSource(BaseModel):
+    """Where a firm lists its news: the `news:` block of a firm in firms.yaml."""
+
+    # Sitemap files to read; each lists news URLs (with lastmod dates if the site gives them).
+    sitemaps: list[str]
+    # Only URLs starting with this (case ignored) are news releases.
+    url_prefix: str
+    # A hire headline must name the firm itself, e.g. "latham" (lowercase), so
+    # "Client X joins Y" news about a client is skipped.
+    firm_words: list[str]
+
+
 class FirmConfig(BaseModel):
     """One firm entry from config/firms.yaml."""
 
@@ -83,6 +109,9 @@ class FirmConfig(BaseModel):
     evidence_url: str | None = None
     # DISSOLVED only: when the firm closed (recorded on its departures).
     dissolved_on: date | None = None
+    # Optional: the firm's news sitemaps, read for lateral-hire announcements.
+    # Independent of status, so a BLOCKED directory can still have news.
+    news: NewsSource | None = None
     # Adapter-specific settings (URLs, practice IDs...). Only that firm's adapter reads them.
     source: dict[str, Any] = Field(default_factory=dict)
 

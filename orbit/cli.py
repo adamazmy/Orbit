@@ -19,13 +19,13 @@ data in a throwaway database.
 import logging
 import sqlite3
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
 import typer
 
-from orbit import diff, store
+from orbit import diff, news, store
 from orbit.adapters import ADAPTERS
 from orbit.adapters.base import AdapterError
 from orbit.fetch import FetchBlocked, Fetcher, FetchFailed
@@ -88,6 +88,8 @@ def run(
                     f"  - {firm.id}: {outcome.status}, {outcome.partner_count} partners"
                 )
                 typer.echo(f"{line} ({outcome.message})" if outcome.message else line)
+            for line in collect_news(conn, fetcher, orbit_config.firms, run_id):
+                typer.echo(line)
         events = record_events(conn, run_id)
         store.finish_run(conn, run_id)
         conn.commit()
@@ -205,6 +207,32 @@ def collect_firm(
     )
     conn.commit()
     return outcome
+
+
+def collect_news(
+    conn: sqlite3.Connection, fetcher: Fetcher, firms: list[FirmConfig], run_id: int
+) -> list[str]:
+    """Read each firm's news sitemaps and store new hire announcements.
+
+    Returns one line per firm for the console. News is extra: a failure is
+    logged and reported here, but never changes the firm's health status.
+    """
+    since = date.today() - timedelta(days=news.NEWS_WINDOW_DAYS)
+    lines = []
+    for firm in firms:
+        if firm.news is None:
+            continue
+        try:
+            found = news.collect_announcements(fetcher, firm, since)
+        except Exception as error:
+            # News is extra: whatever goes wrong, the run and its events must still finish.
+            logger.exception("News for %s not collected", firm.id)
+            lines.append(f"  - {firm.id} news: not collected ({error})")
+            continue
+        new = store.save_announcements(conn, run_id, found)
+        conn.commit()
+        lines.append(f"  - {firm.id} news: {len(found)} hire announcements, {new} new")
+    return lines
 
 
 def save_snapshot(

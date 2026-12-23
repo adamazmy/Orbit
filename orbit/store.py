@@ -14,7 +14,7 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from orbit.models import Event, FirmConfig, PartnerRecord
+from orbit.models import Announcement, Event, FirmConfig, PartnerRecord
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS firms (
@@ -66,6 +66,16 @@ CREATE TABLE IF NOT EXISTS events (
     details TEXT,          -- JSON (old/new office etc.)
     confidence REAL,       -- for MOVED (fuzzy name match)
     needs_review INTEGER   -- 1 if confidence below the auto threshold
+);
+
+-- Lateral-hire releases from firms' news sitemaps, one row per URL. The first
+-- run that saw it is kept, so the report can mark what's new.
+CREATE TABLE IF NOT EXISTS announcements (
+    url TEXT PRIMARY KEY,
+    firm_id TEXT,
+    headline TEXT,
+    published TEXT,        -- YYYY-MM-DD, or YYYY-MM when only the month is known
+    first_seen_run INTEGER
 );
 """
 
@@ -346,3 +356,39 @@ def _row_to_event(row: sqlite3.Row) -> Event:
         confidence=row["confidence"],
         needs_review=bool(row["needs_review"]),
     )
+
+
+def save_announcements(
+    conn: sqlite3.Connection, run_id: int, announcements: list[Announcement]
+) -> int:
+    """Store announcements not seen before; returns how many were new.
+
+    INSERT OR IGNORE keeps the existing row for a known URL, so first_seen_run
+    stays the run that first found it.
+    """
+    before = conn.total_changes
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO announcements
+            (url, firm_id, headline, published, first_seen_run)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        [(a.url, a.firm_id, a.headline, a.published, run_id) for a in announcements],
+    )
+    return conn.total_changes - before
+
+
+def get_announcements_since(conn: sqlite3.Connection, since: str) -> list[sqlite3.Row]:
+    """Announcements published on or after `since` (YYYY-MM-DD), newest first.
+
+    A month-only date ("2026-11") counts if its month is the month of `since`
+    or later, so it's compared with the first 7 characters.
+    """
+    return conn.execute(
+        """
+        SELECT * FROM announcements
+        WHERE published >= substr(?, 1, length(published))
+        ORDER BY published DESC, url
+        """,
+        (since,),
+    ).fetchall()
