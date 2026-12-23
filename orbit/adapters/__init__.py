@@ -9,6 +9,7 @@ To add a firm, import its adapter class here and add one line, e.g.
 
 from orbit.adapters.base import Adapter
 from orbit.adapters.cravath import CravathAdapter
+from orbit.adapters.kirkland import KirklandAdapter
 from orbit.adapters.milbank import MilbankAdapter
 from orbit.adapters.paul_weiss import PaulWeissAdapter
 from orbit.adapters.sullivan_cromwell import SullivanCromwellAdapter
@@ -20,4 +21,5 @@ ADAPTERS: dict[str, type[Adapter]] = {
     "milbank": MilbankAdapter,
     "sullivan-cromwell": SullivanCromwellAdapter,
     "paul-weiss": PaulWeissAdapter,
+    "kirkland": KirklandAdapter,
 }
