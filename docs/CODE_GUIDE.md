@@ -58,6 +58,10 @@ What `orbit run` does today:
      unmatched event from the last 4 weeks.
    - The same normalised name at two OK firms in this run gets a
      LISTED_AT_TWO_FIRMS flag (`diff.find_dual_listings`).
+   After the firms, still inside the same fetcher, `cli.collect_news` reads
+   the news sitemaps of every firm with a `news:` block (see
+   `orbit/news.py`) and stores new lateral-hire announcements. A news failure
+   is printed and logged but never changes a firm's status.
 7. Stamp the run finished, write `reports/latest.html` (`report.write_report`),
    and print one line per firm plus an event summary.
 
@@ -693,6 +697,35 @@ request per practice with the exact filters (no `q`, bare `html`), merging
 practices by profile, paging by offset, failing when a practice's unique
 count doesn't match `totals.ALL`, and never returning an empty list.
 
+### `orbit/news.py`
+Lateral-hire announcements from firms' own news pages, read through their
+sitemaps (RECON.md section 16). A firm opts in with a `news:` block in
+`firms.yaml` (`NewsSource`): the sitemap URLs, the URL prefix of its releases
+and `firm_words`, its own name as it appears in headlines. It works for any
+status, so Simpson Thacher (directory BLOCKED) has news too.
+
+- `collect_announcements` fetches each sitemap through the polite fetcher
+  (one request per firm per run) and keeps a URL when it is under the prefix,
+  recent and a hire. Duplicate headlines are kept once.
+- `headline_from_url` turns the slug into the headline; no article is opened.
+- `published_date` prefers the month in the URL (`/2026/11/`, it never
+  changes), otherwise the sitemap's lastmod, which moves if the page is
+  edited. `is_recent` compares a month-only date by month.
+- `is_hire` needs a hire word, the firm's own name (so "Client X joins Y"
+  news about a client is skipped) and no deal word (advises, represents).
+- `mentions_mna` tags headlines mentioning M&A, private equity or corporate
+  work. It runs when the report is built, not when saving, so a fix to the
+  pattern applies to past announcements too. Slugs mangle words: "M&A" becomes
+  "m a" or "ma", and "private equity/M&A" becomes "private equityma".
+
+Why announcements are never events: headlines often don't name the partner
+("Prominent Private Equity M&A Partner Joins Latham in New York"), and
+releases cover arrivals only. A later step will match this run's JOINED and
+MOVED names against them and attach the release as a source.
+
+Stored in the `announcements` table (one row per URL, with the first run that
+saw it; `store.save_announcements`, `store.get_announcements_since`).
+
 ### `orbit/cli.py`
 The `orbit` command, built with Typer. `orbit run` follows the run flow above.
 - `collect_firm` runs one firm's adapter. If the adapter fails, it records the
@@ -777,6 +810,11 @@ sits above it. Sections, top to bottom:
      have shown for it.
    - POSSIBLE_MOVE and LISTED_AT_TWO_FIRMS get their own "Needs review" cards,
      worded as doubts, never as facts.
+   - **Lateral announcements** (`announcement_rows`, only when some firm has a
+     `news:` block): hire releases from the 30 days before the run, M&A-tagged
+     ones first, then newest first, each with its date ("Nov 2026" when only
+     the month is known), headline link and a "New" badge if this run found
+     it. Said plainly to be for reading, not counted as changes.
 3. **Data health:** one row per firm in config (`health_rows`), with this
    run's partner count, the date of its last OK collection
    (`last_success_dates`), and a badge in recruiter wording (`STATUS_LABELS`):
@@ -876,3 +914,8 @@ Milbank, added this way on 19 Nov, needed only these four steps, plus one
 fetcher fix found on the way (`build_url`).
 
 Nothing else in the codebase should need to change.
+
+To also read a firm's **lateral-hire announcements**, add a `news:` block to
+its entry (sitemap URLs, `url_prefix`, `firm_words`). Check robots.txt first
+and see RECON.md section 16 for how each current firm was set up. No code
+changes, and it works for a BLOCKED directory too.

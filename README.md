@@ -50,7 +50,7 @@ pip install -e ".[dev]"
 2. Open it the same way (`start reports\latest.html` on Windows).
 3. Run `orbit run` again a week later to see real changes. `orbit report` rebuilds the page from the database without fetching anything.
 
-Then: `python -m pytest` runs all 244 tests offline.
+Then: `python -m pytest` runs all 255 tests offline.
 
 The first live `orbit run` records a baseline: there is nothing to compare it with yet, so changes appear from the second run onward. Real partner lists change slowly, so `orbit demo` plays two fictional weeks through the same pipeline and writes a report after each one. Each carries a banner saying which week it is. The demo uses a temporary database and never touches `data/orbit.db`.
 
@@ -120,6 +120,8 @@ How accuracy is protected:
 
 Known limitation: matching is by name, so a partner whose name changes as they move shows as a separate LEFT and JOINED, not a move.
 
+**Lateral announcements.** Kirkland, Latham, King & Spalding and Simpson Thacher also have their news sitemaps read (one request each per run) for partner-hire releases in the last 30 days, which the report lists with links and tags as M&A when the headline says so. Simpson Thacher's directory is blocked, but its news isn't, so this is the one view Orbit has of its hires. Headlines often don't name the partner, so these are for reading and never counted as changes. Run 26 found 24, including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil. Details in [RECON.md](RECON.md) section 16.
+
 [↑ Back to contents](#contents)
 
 ## Architecture and key decisions
@@ -177,7 +179,7 @@ The brief is bigger than six hours on purpose, so these were choices, not oversi
 
 - Bypassing bot protection. Wachtell (Cloudflare), Davis Polk and Gibson Dunn (edge servers that reject non-browser connections) and Paul Hastings (a Vercel challenge) block automated clients. I could have got through with a headless browser or by routing requests through curl, but that would work against each firm's clear intent. They're marked BLOCKED, with evidence, instead.
 - A web app. A server, logins and hosting would add setup and failure points for a report that's read once a week. A single HTML file opens anywhere and can be emailed. If Pinpoint later wants it live and shared, the same database can sit behind a small web app.
-- LinkedIn and news scraping. LinkedIn's terms forbid it, and news coverage is patchy. Firm directories are the most reliable public source of who is where.
+- LinkedIn and third-party news scraping. LinkedIn's terms forbid it, and news coverage is patchy. Firm directories are the most reliable public source of who is where; on this branch, firms' own hire announcements are read from their news sitemaps as a supplement.
 - AI (LLM) parsing as the main extraction method. Each site's own data is structured, so plain parsing is cheaper, predictable, and can't invent partners. LLMs make more sense later for messy sources such as press releases.
 - Covering all 15 firms in the first version. I prioritised a reliable pipeline over coverage: 3 working firms at submission. On this branch all 15 are assessed (9 collected, 5 blocked, 1 out of scope), each added as a small, contained change (see [How it holds up as it grows](#how-it-holds-up-as-it-grows-and-what-id-change-first)).
 - Narrowing Cravath to M&A only. Cravath's site only offers "Corporate", which includes capital markets and finance partners. Its practice tags on individual profiles could narrow this later.
