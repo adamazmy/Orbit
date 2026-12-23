@@ -4,8 +4,8 @@ A plain-English walkthrough of the code, for someone reading it for the first
 time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
-Status: **report and demo (step 3), plus a third firm (Milbank)**. `orbit run`
-fetches Cravath, Weil and Milbank,
+Status: **report and demo (step 3), plus Milbank and Sullivan & Cromwell**.
+`orbit run` fetches Cravath, Weil, Milbank and Sullivan & Cromwell,
 keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
@@ -142,7 +142,7 @@ including database keys), `name`, `enabled`, a `status` and, unless the firm is
 ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
-- **ACTIVE** (enabled): Cravath, Weil, Milbank.
+- **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -422,6 +422,39 @@ and `pr` with `raw_json` hits; Milbank: `t` and `p` with HTML cards). If a third
 this platform appears, that's the trigger to write one configurable
 `/_site/search` adapter in `adapters/base.py` or its own module. Building it
 now, from two examples, would mean guessing its shape.
+
+### `orbit/adapters/sullivan_cromwell.py`
+S&C's directory page (`/LawyerListing`) loads its results from a **Solr
+search hosted by the CMS vendor** (`searchg2.crownpeak.net`). The adapter
+sends the same kind of query the page does and reads Solr's JSON:
+`response.numFound` (the site's own total) and `response.docs`.
+
+Non-obvious decisions:
+- **One request, filters as `fq`.** Solr combines repeated `fq` parameters
+  with AND (lawyers, AND Partner, AND in-scope practices), and the practices
+  go in one `fq` joined with OR. `fetcher.get` gets `fq` as a list, which
+  httpx sends as repeated `fq=` parameters.
+- **`fl` limits the fields.** Each document also holds an email, a phone, a
+  headshot and a bio. Asking only for the six fields we read means those are
+  never downloaded, so they never reach the raw cache either.
+- **`sort=id asc`**, so paging can't skip or repeat anyone. With
+  `page_size: 200`, today's 119 partners come back in one request.
+- **Practices come from the document** (`custom_is_practices`), kept only if
+  they're in the config's `practices` map, in config order. Offices are IDs
+  mapped through `office_names`, like Cravath; an unknown ID is logged and
+  shown as "Unknown office (id)" rather than failing the firm.
+- **Robots.txt:** the fetcher checks the request's own host, as always. The
+  Crownpeak host has no robots.txt (404 = no restrictions) and sullcrom.com's
+  is empty, so no Algolia-style exception is needed.
+- `person_key` is the Solr `id`; the profile URL is
+  `https://www.sullcrom.com` + `custom_s_url`.
+
+### `tests/test_adapter_sullivan_cromwell.py` and `tests/fixtures/sullivan_cromwell/`
+The fixture keeps the shape of the 23 Dec Solr response, limited to the `fl`
+fields, with three fictional people (Jordan P. Placeholder, Avery Example,
+Quinn Sample). The tests check the query (filters, `fl`, sort, paging), that
+out-of-scope practices are dropped, multi-office mapping, the unknown-office
+fallback, and the completeness check against `numFound`.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three

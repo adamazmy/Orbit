@@ -99,9 +99,24 @@ Recon 19 Nov 2026, 12:42 (browser), confirmed through Orbit's fetcher 12:46–12
 - robots.txt disallows `/en/professionals/index.html?q=` (the HTML search page), not `/_site/search`. Served by Cloudflare, but no challenge: HTTP 200 to Orbit's honest User-Agent.
 - **Expected: 59 partners.**
 
+## 8. Sullivan & Cromwell — BUILD (Solr search hosted by the CMS vendor)
+
+Recon 23 Dec 2026, 14:57–15:00, all through curl with Orbit's User-Agent: 5 requests to the site and search (3, then 2 more approved), plus robots.txt checks.
+
+- robots.txt on www.sullcrom.com: HTTP 200, **empty** (no restrictions). Server header `Webscale`; HTTP 200 on every request, no challenge.
+- `/lawyers` redirects to the home page; the directory is **`/LawyerListing`**. Its results are loaded by JavaScript (`/SullivanCromwell/_Assets/js/global.js`, `ExecuteGlobalSearchFull`) from a Solr endpoint on the CMS vendor's host:
+  `GET https://searchg2.crownpeak.net/sullivancromwell-sullcrom-live/select/` (`live` comes from `<body data-env="live">`).
+- That host's robots.txt returns **404** (no restrictions, RFC 9309). No key, token or login: every visitor's browser calls it.
+- Query: `q=*:*`, `wt=json`, `fq=custom_s_type:Lawyer`, `fq=custom_i_type:25257` (Partner), `fq=custom_is_practices:(69620 OR 3141198 OR 69675)`, `start`/`rows` for paging. Repeated `fq` are AND; `OR` inside one `fq` works as expected.
+- IDs are numeric. Names come from the directory's filter `<option>`s: position **25257** = Partner; practices **69620** = Mergers & Acquisitions, **3141198** = Private Equity, **69675** = Financial Services Mergers & Acquisitions. **69631** = General Practice (S&C's whole corporate group, 662 people): not used. Office IDs 27561–27573 and 5730329 (Abu Dhabi) are mapped in `firms.yaml`.
+- Each Solr document also holds email, office phone, headshot URL, bio and experience text. The adapter sends `fl=id,title,custom_s_url,custom_s_proftype,custom_is_office,custom_is_practices`, so those fields are never downloaded or cached.
+- Profile URL: `custom_s_url` (`/Lawyers/<First-Last>`); stable key: `id`.
+- Counts, 23 Dec: M&A **94**, PE **73**, FS M&A **15**; **119 unique partners** (`numFound`). 10 have more than one office. `sort=id asc` accepted (stable paging).
+- **Expected: 119 partners.** First live run (run 19): 119, OK.
+
 ## Others — not assessed
 
-Kirkland & Ellis, Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding, Paul Weiss, Sullivan & Cromwell. List in config as `enabled: false`, status "not yet assessed".
+Kirkland & Ellis, Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding, Paul Weiss. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 
