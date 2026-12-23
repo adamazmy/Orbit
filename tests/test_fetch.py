@@ -79,3 +79,30 @@ def test_post_json_sends_extra_headers_but_never_logs_them(tmp_path):
     assert post.headers["Authorization"] == "Bearer secret-token"
     cached = "".join(p.read_text() for p in tmp_path.rglob("*") if p.is_file())
     assert "secret-token" not in cached
+
+
+def test_post_form_sends_form_fields_after_robots(tmp_path):
+    import httpx
+
+    from orbit.fetch import Fetcher
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /search/\n")
+        return httpx.Response(200, json={"total": 0})
+
+    with Fetcher(
+        "OrbitBot/test", run_id=1, cache_root=tmp_path, min_delay=0
+    ) as fetcher:
+        fetcher.client = httpx.Client(transport=httpx.MockTransport(handler))
+        fetcher.post_form(
+            "firm", "https://example.com/?ajax=refresh", {"wpgb": "{}"}, {"_t": "p"}
+        )
+
+    robots, post = seen
+    assert robots.url.path == "/robots.txt"
+    assert post.method == "POST" and post.content == b"wpgb=%7B%7D"
+    assert str(post.url) == "https://example.com/?ajax=refresh&_t=p"

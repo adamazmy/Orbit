@@ -107,6 +107,20 @@ class Fetcher:
         self._cache(firm_id, "POST", full_url, response)
         return response
 
+    def post_form(
+        self,
+        firm_id: str,
+        url: str,
+        form: dict[str, str],
+        params: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        """POST form fields after checking robots.txt, as Gibson Dunn's page does."""
+        full_url = build_url(url, params)
+        self._check_robots(full_url)
+        response = self._send("POST", full_url, data=form)
+        self._cache(firm_id, "POST", full_url, response)
+        return response
+
     def post_json(
         self,
         firm_id: str,
