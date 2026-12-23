@@ -157,9 +157,41 @@ firms:
 
   - id: sullivan-cromwell
     name: Sullivan & Cromwell
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.sullcrom.com/LawyerListing
+    source:
+      # The directory page loads its results from a Solr search hosted by the CMS
+      # vendor (Crownpeak). That host has no robots.txt (404 = no restrictions),
+      # and sullcrom.com's robots.txt is empty. Recon 23 Dec: RECON.md section 8.
+      search_url: https://searchg2.crownpeak.net/sullivancromwell-sullcrom-live/select/
+      profile_base_url: https://www.sullcrom.com
+      position_id: "25257"    # custom_i_type = Partner
+      position_title: Partner # used if a hit has no custom_s_proftype
+      # Combined as OR in one Solr filter (119 unique on 23 Dec: M&A 94, PE 73,
+      # FS M&A 15). Each person keeps the in-scope practices listed on their hit.
+      practices:
+        "69620": Mergers & Acquisitions
+        "3141198": Private Equity
+        "69675": Financial Services Mergers & Acquisitions
+        # "69631" General Practice (S&C's whole corporate group, 662 people): not used.
+      # Office IDs (custom_is_office), named from the directory's Offices filter.
+      office_names:
+        27561: Beijing
+        27562: Frankfurt
+        27563: Hong Kong
+        27564: London
+        27565: Los Angeles
+        27566: Melbourne
+        27567: New York
+        27568: Palo Alto
+        27569: Paris
+        27570: Sydney
+        27571: Tokyo
+        27572: Washington, D.C.
+        27573: Brussels
+        5730329: Abu Dhabi
+      page_size: 200
 
   - id: weil
     name: Weil, Gotshal & Manges

@@ -1,0 +1,50 @@
+{
+  "responseHeader": {
+    "status": 0,
+    "QTime": 3,
+    "params": {
+      "q": "*:*",
+      "fl": "id,title,custom_s_url,custom_s_proftype,custom_is_office,custom_is_practices",
+      "start": "0",
+      "sort": "id asc",
+      "fq": [
+        "custom_s_type:Lawyer",
+        "custom_i_type:25257",
+        "custom_is_practices:(69620 OR 3141198 OR 69675)"
+      ],
+      "rows": "200",
+      "wt": "json"
+    }
+  },
+  "response": {
+    "numFound": 3,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+      {
+        "id": "90001",
+        "title": "Jordan P. Placeholder",
+        "custom_s_url": "/Lawyers/Jordan-P-Placeholder",
+        "custom_s_proftype": "Partner",
+        "custom_is_office": [27567],
+        "custom_is_practices": [69631, 69620, 3141198]
+      },
+      {
+        "id": "90002",
+        "title": "Avery Example",
+        "custom_s_url": "/Lawyers/Avery-Example",
+        "custom_s_proftype": "Partner",
+        "custom_is_office": [27564, 27569],
+        "custom_is_practices": [69631, 69675, 69625]
+      },
+      {
+        "id": "90003",
+        "title": "Quinn Sample",
+        "custom_s_url": "/Lawyers/Quinn-Sample",
+        "custom_s_proftype": "Partner",
+        "custom_is_office": [27562],
+        "custom_is_practices": [3141198]
+      }
+    ]
+  }
+}
