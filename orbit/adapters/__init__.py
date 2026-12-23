@@ -10,10 +10,12 @@ To add a firm, import its adapter class here and add one line, e.g.
 from orbit.adapters.base import Adapter
 from orbit.adapters.cravath import CravathAdapter
 from orbit.adapters.milbank import MilbankAdapter
+from orbit.adapters.sullivan_cromwell import SullivanCromwellAdapter
 from orbit.adapters.weil import WeilAdapter
 
 ADAPTERS: dict[str, type[Adapter]] = {
     "cravath": CravathAdapter,
     "weil": WeilAdapter,
     "milbank": MilbankAdapter,
+    "sullivan-cromwell": SullivanCromwellAdapter,
 }
