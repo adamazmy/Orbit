@@ -5,8 +5,8 @@ time. It is updated at the end of every build step. The README explains *why*
 Orbit is built the way it is; this guide explains *how* the code does it.
 
 Status: **report and demo (step 3), plus Milbank, Sullivan & Cromwell, Paul
-Weiss and Kirkland**. `orbit run` fetches Cravath, Weil, Milbank, Sullivan &
-Cromwell, Paul Weiss and Kirkland,
+Weiss, Kirkland and King & Spalding**. `orbit run` fetches Cravath, Weil,
+Milbank, Sullivan & Cromwell, Paul Weiss, Kirkland and King & Spalding,
 keeps partners only, health-checks each firm, stores the snapshot, diffs each
 OK firm against its last OK snapshot, pairs cross-firm moves, stores the
 events and writes `reports/latest.html`. `orbit demo` shows the same report
@@ -157,7 +157,7 @@ ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
 - **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss,
-  Kirkland.
+  Kirkland, King & Spalding.
 - **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
   Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
@@ -548,6 +548,32 @@ so the tests can check they never reach a record. Also checks one load-all
 request per practice, the merge, and the completeness check.
 `tests/test_fetch.py` checks `Fetcher.post` against a mock transport: robots.txt
 first, then a POST with an empty body, cached.
+
+### `orbit/adapters/king_spalding.py`
+K&S's directory (`/people`) POSTs a JSON query to `/api/search` (robots.txt
+allows it) and reads `hits` and `totalHits`. The adapter sends the same body
+the page sends: `Categories: ["people"]`, and `SelectedFilters` with `Title:
+["Partner"]` and one `Capability`.
+
+Non-obvious decisions:
+- **Filters are labels, not IDs.** The site filters by the text shown in its
+  checkboxes, e.g. `"Mergers & Acquisitions (M&A)"`, so those exact strings are
+  the keys of `practices` in `firms.yaml`. If K&S renames a capability, the
+  query returns 0 and the firm fails rather than looking empty.
+- **One query per capability**, merged by profile URL (as Kirkland and
+  Milbank). `page_size: 100` means one request each today; the adapter still
+  pages until `totalHits` and stops early on a short page.
+- **Offices** come from `OfficesJson`, a JSON string *inside* the JSON. Only
+  `Name` is read; it also holds office phone numbers. Bad JSON there gives no
+  offices and a warning, not a failed firm.
+- Names sometimes contain two spaces ("Malek  Al Rifai"); they are collapsed.
+- Hits also carry an email and photos: never read.
+
+### `tests/test_adapter_king_spalding.py` and `tests/fixtures/king_spalding/`
+Two fictional partners (Morgan Placeholder, Casey R. Example) in the 23 Dec
+response shape, without email or phone; photo paths are fictional so the tests
+can check they never reach a record. Also checks the request body, the merge,
+paging, the completeness check and a broken `OfficesJson`.
 
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three

@@ -135,9 +135,19 @@ Recon 23 Dec 2026, 15:58–16:10, curl with Orbit's User-Agent: 5 requests (3, t
 - Counts, 23 Dec: M&A **527**, PE **599**, overlap 501, **625 unique partners**; all titled Partner, all with an office (New York 272, Chicago 207, London 129, Houston 129...).
 - **Expected: 625 partners.** First live run (run 21): 625, OK. Its first snapshot matched 5 recent Weil departures (Ramona Y. Nee, Emily E. Willey, Jakub Wronski, Larissa T. Lucas, Michael D. Messina) as possible moves.
 
+## 11. King & Spalding — BUILD (JSON search API behind the directory)
+
+Recon 23 Dec 2026, 16:04–16:15, curl with Orbit's User-Agent: 3 requests. HTTP 200 throughout, served by Cloudflare, **no challenge**. robots.txt allows `/` (it blocks only PDF/Word exports of profiles).
+
+- `/people` holds `<section id="people-search" data-api-url="/api/search" data-categories='["people"]'>`. Filters are checkbox labels: Title (**Partner**), Capability (**Mergers & Acquisitions (M&A)**, **Private Equity**), Office, LawSchool.
+- `/Content/js/app.js` POSTs JSON to **`/api/search`**: `{SearchText, Page, PageSize, Categories: ["people"], SelectedFilters: {Title: [...], Capability: [...]}, Language: "en", TreePath: ""}`. Response: `{totalHits, totalPages, page, hits: [...]}`; `PageSize: 100` is accepted.
+- Each hit: `title` (name), `url` (`/people/<slug>`), `metadata.BusinessTitle`, `metadata.OfficesJson` (a JSON string). Also `PersonEmail`, photos and office phones: never read.
+- Counts, 23 Dec: M&A **85**, PE **97**, **116 unique partners**; all titled Partner, all with an office.
+- **Expected: 116 partners.** First live run (run 22): 116, OK, 2 requests. No new cross-firm flags.
+
 ## Others — not assessed
 
-Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings, King & Spalding. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+Latham & Watkins, Skadden, Gibson Dunn, Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
 
 ---
 
