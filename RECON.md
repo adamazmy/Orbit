@@ -177,9 +177,14 @@ Recon 23 Dec 2026, 16:22–16:30, **with Orbit's own HTTP client** (httpx, Orbit
 - Counts, 23 Dec: M&A **127**, PE **104**, **159 unique partners**.
 - **Expected: 159 partners.** First live run (run 25): 159, OK, 25 requests. Its first snapshot matched 6 recent Weil departures (David Jansen, Manuel-Peter Fringer, Mariel E. Cruz, Nav Rekhi, Stephen Argeris, Susanne C. Decker) as possible moves.
 
-## Others — not assessed
+## 15. Paul Hastings — BLOCKED (Vercel security checkpoint, even on robots.txt)
 
-Paul Hastings. List in config as `enabled: false`, status "not yet assessed". robots.txt for each was read on 23 Dec 2026 (see PLAN Phase 2 triage); Paul Hastings served a Vercel security checkpoint (HTTP 429) even for robots.txt.
+- 23 Dec 2026, robots.txt triage: `GET /robots.txt` returned **HTTP 429** with a Vercel Security Checkpoint page.
+- 23 Dec 2026, 16:27, one re-check with Orbit's own HTTP client and User-Agent: the same **429**, `server: Vercel`, `x-vercel-mitigated: challenge`, page title "Vercel Security Checkpoint" (a JavaScript challenge).
+- Orbit cannot read robots.txt, so it fetches nothing on the site. **Not bypassed:** no browser, challenge solving or impersonation. Status BLOCKED in `config/firms.yaml`; no adapter written.
+- Evidence: [docs/evidence/paulhastings-vercel-429.txt](docs/evidence/paulhastings-vercel-429.txt).
+
+All 15 firms are now assessed.
 
 ---
 

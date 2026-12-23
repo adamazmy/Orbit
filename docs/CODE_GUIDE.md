@@ -165,9 +165,11 @@ which the report links from that firm's data health row.
   `docs/evidence/davispolk-curl-200.txt`) and Gibson Dunn (the same kind of
   Pantheon 403, even on robots.txt; evidence in
   `docs/evidence/gibsondunn-403.txt`). Their `source:` blocks are kept so
-  they can be switched back on if the block is lifted.
+  they can be switched back on if the block is lifted. Paul Hastings is also
+  BLOCKED: a Vercel security checkpoint (HTTP 429 challenge) answers even
+  robots.txt, so no adapter was written (evidence in
+  `docs/evidence/paulhastings-vercel-429.txt`).
 - **OUT_OF_SCOPE**: Quinn Emanuel (no transactional M&A practice).
-- **NOT_ASSESSED**: Paul Hastings.
 
 The `source:` block holds everything firm-specific an adapter needs (listing
 URLs, Algolia app id and index, Cravath's position and practice IDs, Weil's

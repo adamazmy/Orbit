@@ -1,0 +1,15 @@
+Captured: 23/12/2026 16:27 UTC with Orbit's own HTTP client (httpx), User-Agent:
+OrbitBot/0.1 (partner-market research; weekly; +https://github.com/adamazmy/Orbit)
+
+GET https://www.paulhastings.com/robots.txt
+-> HTTP 429
+   server: Vercel
+   content-type: text/html; charset=utf-8
+   x-vercel-mitigated: challenge
+   x-vercel-challenge-token: <present, not recorded>
+   x-vercel-id: lhr1::1798043266-Jz8zRnqF1whD89ZvyBLMGVuDCoNzH804-00e11da7f4fe
+   page title: "Vercel Security Checkpoint" (a JavaScript challenge)
+
+The same 429 checkpoint was seen during the 23 Dec robots.txt triage.
+Orbit cannot read robots.txt, so it may not fetch anything on the site.
+Not bypassed: no browser, JavaScript challenge solving or impersonation.

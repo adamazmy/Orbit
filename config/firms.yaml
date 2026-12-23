@@ -179,8 +179,9 @@ firms:
   - id: paul-hastings
     name: Paul Hastings
     enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    status: BLOCKED
+    reason: "Vercel security checkpoint (HTTP 429 JavaScript challenge) even on robots.txt. Not bypassed."
+    evidence_url: https://github.com/adamazmy/Orbit/blob/phase-2/docs/evidence/paulhastings-vercel-429.txt
 
   - id: king-spalding
     name: King & Spalding
