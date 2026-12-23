@@ -273,3 +273,40 @@ def diff_run(conn: sqlite3.Connection, run_id: int) -> list[Event]:
         events.extend(diff_firm(firm_id, old, snapshots[firm_id]))
     events = match_moves(events, unmatched_recent_events(conn, run_id))
     return events + find_dual_listings(snapshots)
+
+
+def diff_confirmed_firm(
+    conn: sqlite3.Connection, run_id: int, firm_id: str
+) -> list[Event]:
+    """Events for ONE firm whose SUSPECT drop a person has confirmed as real.
+
+    The same steps as diff_run, limited to this firm: the run's other firms
+    already have their events stored, so diffing the whole run again would
+    record them twice. This run's stored events count as "earlier" for move
+    matching, so a departure here can still pair with a join elsewhere.
+    """
+    previous = store.get_last_ok_run_id(conn, firm_id, before_run_id=run_id)
+    if previous is None:
+        return []  # nothing to compare with: the confirmed run is a baseline
+    new = store.get_observations(conn, run_id, firm_id)
+    events = diff_firm(firm_id, store.get_observations(conn, previous, firm_id), new)
+    # Recent runs only cover runs *before* this one, so add this run's own stored
+    # LEFT/JOINED (a pair inside one run was already replaced by its MOVED).
+    this_run = [
+        event
+        for event in store.get_events(conn, run_id)
+        if event.type in ("LEFT", "JOINED")
+    ]
+    events = match_moves(events, unmatched_recent_events(conn, run_id) + this_run)
+    snapshots = {
+        row["firm_id"]: store.get_observations(conn, run_id, row["firm_id"])
+        for row in store.get_firm_runs(conn, run_id)
+        if row["status"] == "OK"
+    }
+    # Only flags that involve this firm: the others were raised when the run was made.
+    flags = [
+        flag
+        for flag in find_dual_listings(snapshots)
+        if firm_id in flag.details["firms"]
+    ]
+    return events + flags

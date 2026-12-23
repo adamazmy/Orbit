@@ -1,4 +1,4 @@
-"""Command-line entry point: `orbit run`, `orbit report` and `orbit demo`.
+"""Command-line entry point: `orbit run`, `report`, `confirm-drop` and `demo`.
 
 `orbit run` loads the config, starts a run, and for every enabled firm:
 fetch (adapter) -> keep partners only -> health check -> store the snapshot.
@@ -6,6 +6,9 @@ Then it diffs every OK firm against its last OK snapshot, pairs cross-firm
 moves, stores the resulting events, and writes reports/latest.html.
 
 `orbit report` re-renders the report from the database without fetching.
+`orbit confirm-drop <firm>` is for a person who has checked that a SUSPECT
+firm's drop is real (e.g. a firm winding down): it marks that run OK, records
+the firm's changes, and rewrites the report.
 `orbit demo` builds reports/demo-week1.html and demo-week2.html from fictional
 data in a throwaway database.
 """
@@ -13,6 +16,7 @@ data in a throwaway database.
 import logging
 import sqlite3
 from collections import Counter
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
@@ -107,6 +111,29 @@ def report(
     typer.echo(f"Report written to {output}")
 
 
+@app.command("confirm-drop")
+def confirm_drop_command(
+    firm_id: str = typer.Argument(..., help="Firm id from firms.yaml, e.g. weil."),
+    config: Path = typer.Option(DEFAULT_CONFIG, help="Path to firms.yaml."),
+    db: Path = typer.Option(DEFAULT_DB, help="Path to the SQLite database."),
+    output: Path = typer.Option(DEFAULT_REPORT, help="Where to write the HTML report."),
+) -> None:
+    """Confirm that a SUSPECT firm's drop is real, record its changes, rewrite the report."""
+    orbit_config = load_config(config)
+    conn = store.connect(db)
+    try:
+        run_id, events = confirm_drop(conn, firm_id)
+        write_report(conn, orbit_config, output)
+    except ConfirmDropError as error:
+        typer.echo(f"Not confirmed: {error}", err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        conn.close()
+    typer.echo(f"{firm_id}: drop in run {run_id} confirmed as real")
+    typer.echo(describe_events(events))
+    typer.echo(f"Report written to {output}")
+
+
 @app.command()
 def demo(
     output_dir: Path = typer.Option(
@@ -175,6 +202,47 @@ def record_events(conn: sqlite3.Connection, run_id: int) -> list[Event]:
     store.save_events(conn, run_id, events)
     conn.commit()
     return events
+
+
+class ConfirmDropError(Exception):
+    """confirm-drop refused: there's no SUSPECT latest run to confirm for that firm."""
+
+
+def confirm_drop(
+    conn: sqlite3.Connection, firm_id: str, confirmed_on: str | None = None
+) -> tuple[int, list[Event]]:
+    """Mark a firm's latest SUSPECT run as OK (a person checked the drop) and record its events.
+
+    Only the firm's latest run can be confirmed: a later OK run has already
+    been diffed against the older snapshot, so confirming an earlier one would
+    record the same departures twice. Returns (run_id, the events recorded).
+    """
+    latest = store.get_latest_firm_run(conn, firm_id)
+    if latest is None:
+        raise ConfirmDropError(f"no runs recorded for {firm_id!r}")
+    if latest["status"] != "SUSPECT":
+        raise ConfirmDropError(
+            f"{firm_id}'s latest run ({latest['run_id']}) is {latest['status']}, not SUSPECT"
+        )
+    run_id = latest["run_id"]
+    day = confirmed_on or date.today().isoformat()
+    message = f"Drop confirmed by a person on {day} (was: {latest['message']})"
+    store.record_firm_run(conn, run_id, firm_id, "OK", latest["partner_count"], message)
+    events = diff.diff_confirmed_firm(conn, run_id, firm_id)
+    # A MOVED that pairs with an event stored in this same run replaces it, as a
+    # pair found during the run itself would have; otherwise the report would
+    # show that person twice (e.g. JOINED and MOVED).
+    this_run_ids = {event.id for event in store.get_events(conn, run_id)}
+    replaced = {
+        event.details["matched_event_id"]
+        for event in events
+        if event.type == "MOVED"
+        and event.details.get("matched_event_id") in this_run_ids
+    }
+    store.delete_events(conn, replaced)
+    store.save_events(conn, run_id, events)
+    conn.commit()
+    return run_id, events
 
 
 def describe_events(events: list[Event]) -> str:

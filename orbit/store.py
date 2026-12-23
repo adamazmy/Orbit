@@ -240,6 +240,20 @@ def get_last_ok_partner_count(
     return row[0]
 
 
+def get_latest_firm_run(conn: sqlite3.Connection, firm_id: str) -> sqlite3.Row | None:
+    """This firm's most recent outcome (run_id, status, partner_count, message), if any."""
+    return conn.execute(
+        "SELECT run_id, status, partner_count, message FROM firm_runs "
+        "WHERE firm_id = ? ORDER BY run_id DESC LIMIT 1",
+        (firm_id,),
+    ).fetchone()
+
+
+def delete_events(conn: sqlite3.Connection, event_ids: set[int]) -> None:
+    """Remove stored events by id (used when a later MOVED replaces them in the same run)."""
+    conn.executemany("DELETE FROM events WHERE id = ?", [(i,) for i in event_ids])
+
+
 def get_firm_runs(conn: sqlite3.Connection, run_id: int) -> list[sqlite3.Row]:
     """Every firm's status for one run (feeds the health panel)."""
     return conn.execute(

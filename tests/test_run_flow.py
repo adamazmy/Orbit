@@ -8,7 +8,7 @@ record_events (diff against last OK run, cross-firm moves).
 import pytest
 
 from orbit import store
-from orbit.cli import record_events, save_snapshot
+from orbit.cli import ConfirmDropError, confirm_drop, record_events, save_snapshot
 from orbit.models import PartnerRecord
 
 
@@ -208,3 +208,87 @@ def test_person_listed_at_two_firms_in_same_run_is_flagged(conn):
     flag = next(e for e in events if e.type == "LISTED_AT_TWO_FIRMS")
     assert flag.needs_review is True
     assert flag.details["firms"] == ["firm-a", "firm-b"]
+
+
+# --- confirm-drop: a person confirms a SUSPECT drop is real ------------------
+
+
+def test_confirm_drop_records_the_departures_once(conn):
+    # Like Weil winding down: a real drop of more than 30% is first held back.
+    play_run(conn, {"firm-a": staff("firm-a", 10), "firm-b": staff("firm-b", 5)})
+    statuses, events = play_run(
+        conn, {"firm-a": staff("firm-a", 6), "firm-b": staff("firm-b", 5)}
+    )
+    assert statuses["firm-a"] == "SUSPECT" and events == []
+
+    run_id, events = confirm_drop(conn, "firm-a", confirmed_on="2026-12-23")
+
+    assert run_id == 2
+    assert sorted(e.type for e in events) == ["LEFT"] * 4
+    assert {e.from_firm for e in events} == {"firm-a"}
+    row = store.get_latest_firm_run(conn, "firm-a")
+    assert row["status"] == "OK"
+    assert row["message"].startswith("Drop confirmed by a person on 2026-12-23 (was:")
+    assert len(store.get_events(conn, run_id)) == 4  # stored, and only once
+
+
+def test_confirm_drop_leaves_other_firms_events_alone(conn):
+    play_run(conn, {"firm-a": staff("firm-a", 10), "firm-b": staff("firm-b", 5)})
+    newcomer = partner("firm-b", "Noor Placeholder")
+    play_run(
+        conn, {"firm-a": staff("firm-a", 6), "firm-b": staff("firm-b", 5) + [newcomer]}
+    )
+    assert [e.type for e in store.get_events(conn, 2)] == ["JOINED"]
+
+    confirm_drop(conn, "firm-a")
+
+    types = sorted(e.type for e in store.get_events(conn, 2))
+    assert types == ["JOINED"] + ["LEFT"] * 4  # firm-b's JOINED not repeated
+
+
+def test_confirmed_departure_pairs_with_a_join_elsewhere(conn):
+    mover = partner("firm-a", "Ilona Fictional")
+    play_run(
+        conn, {"firm-a": staff("firm-a", 9) + [mover], "firm-b": staff("firm-b", 5)}
+    )
+    arrived = partner("firm-b", "Ilona Fictional")
+    play_run(
+        conn, {"firm-a": staff("firm-a", 5), "firm-b": staff("firm-b", 5) + [arrived]}
+    )
+
+    _, events = confirm_drop(conn, "firm-a")
+
+    moved = [e for e in events if e.type == "MOVED"]
+    assert len(moved) == 1
+    assert (moved[0].from_firm, moved[0].to_firm) == ("firm-a", "firm-b")
+    # The JOINED stored earlier in this run is replaced, so she appears once.
+    stored = sorted(e.type for e in store.get_events(conn, 2))
+    assert stored == ["LEFT"] * 4 + ["MOVED"]
+
+
+def test_next_run_diffs_against_the_confirmed_snapshot(conn):
+    play_run(conn, {"firm-a": staff("firm-a", 10)})
+    play_run(conn, {"firm-a": staff("firm-a", 6)})
+    confirm_drop(conn, "firm-a")
+    statuses, events = play_run(conn, {"firm-a": staff("firm-a", 6)})
+    assert statuses["firm-a"] == "OK" and events == []
+
+
+def test_confirm_drop_refuses_when_latest_run_is_not_suspect(conn):
+    play_run(conn, {"firm-a": staff("firm-a", 10)})
+    with pytest.raises(ConfirmDropError):
+        confirm_drop(conn, "firm-a")
+
+
+def test_confirm_drop_refuses_an_older_suspect_run(conn):
+    # After a SUSPECT run, a later OK run has already been diffed: too late to confirm.
+    play_run(conn, {"firm-a": staff("firm-a", 10)})
+    play_run(conn, {"firm-a": staff("firm-a", 6)})
+    play_run(conn, {"firm-a": staff("firm-a", 10)})
+    with pytest.raises(ConfirmDropError):
+        confirm_drop(conn, "firm-a")
+
+
+def test_confirm_drop_refuses_an_unknown_firm(conn):
+    with pytest.raises(ConfirmDropError):
+        confirm_drop(conn, "no-such-firm")
