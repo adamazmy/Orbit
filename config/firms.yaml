@@ -114,9 +114,26 @@ firms:
 
   - id: latham
     name: Latham & Watkins
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.lw.com/en/people
+    source:
+      # The directory is a Coveo search page. Documented exception (CLAUDE.md,
+      # RECON.md section 12): the search runs on Latham's own Coveo org, so
+      # robots.txt is checked for the lw.com page it powers.
+      token_url: https://www.lw.com/coveo/rest/token
+      search_url: https://lathamwatkinsllpproductiondvz7hgwt.org.coveo.com/rest/search/v2
+      organization_id: lathamwatkinsllpproductiondvz7hgwt
+      search_hub: lw-people-listing
+      robots_gate_url: https://www.lw.com/en/people
+      # Each person is indexed once per site language; the English URL is kept.
+      profile_prefix: https://www.lw.com/en/people/
+      position_title: Partner
+      # Coveo practice values -> the names Orbit shows (23 Dec: 374 partners).
+      practices:
+        "Mergers & Acquisitions": Mergers & Acquisitions
+        "Private Equity": Private Equity
+      page_size: 1000
 
   - id: skadden
     name: Skadden, Arps, Slate, Meagher & Flom

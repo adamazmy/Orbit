@@ -1,0 +1,44 @@
+{
+  "totalCount": 3,
+  "totalCountFiltered": 3,
+  "results": [
+    {
+      "title": "Dana Placeholder",
+      "clickUri": "https://www.lw.com/de/people/dana-placeholder",
+      "excerpt": "",
+      "raw": {
+        "peopleformattedname": "Dana Placeholder",
+        "peoplebuckettitle": "Partner",
+        "peoplepractices": ["Mergers & Acquisitions"],
+        "peopleoffices": ["Frankfurt"],
+        "clickableuri": "https://www.lw.com/de/people/dana-placeholder",
+        "permanentid": "FICTIONAL0001"
+      }
+    },
+    {
+      "title": "Dana Placeholder",
+      "clickUri": "https://www.lw.com/en/people/dana-placeholder",
+      "excerpt": "",
+      "raw": {
+        "peopleformattedname": "Dana Placeholder",
+        "peoplebuckettitle": "Partner",
+        "peoplepractices": ["Mergers & Acquisitions"],
+        "peopleoffices": ["Frankfurt"],
+        "clickableuri": "https://www.lw.com/en/people/dana-placeholder",
+        "permanentid": "FICTIONAL0002"
+      }
+    },
+    {
+      "title": "Elliot J. Example",
+      "clickUri": "https://www.lw.com/en/people/elliot-example",
+      "excerpt": "",
+      "raw": {
+        "peopleformattedname": "Elliot J. Example",
+        "peoplebuckettitle": "Partner",
+        "peoplepractices": ["Private Equity", "Capital Markets", "Mergers & Acquisitions"],
+        "clickableuri": "https://www.lw.com/en/people/elliot-example",
+        "permanentid": "FICTIONAL0003"
+      }
+    }
+  ]
+}
