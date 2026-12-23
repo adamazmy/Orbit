@@ -90,6 +90,8 @@
   .card.review { border-color: #f0dcb4; background: #fffaf0; }
   h3 { font-size: 1rem; margin: 24px 0 4px; }
   .review-intro { margin: 0 0 12px; color: var(--muted); font-size: .92rem; }
+  .badge.MNA { background: var(--accent-soft); color: var(--accent); }
+  .badge.NEW { background: var(--neutral-soft); color: var(--neutral); }
 
   /* Data health */
   .coverage { font-weight: 600; }
@@ -151,6 +153,7 @@
     <nav aria-label="Sections">
       <a href="#overview">Overview</a>
       {% if run %}<a href="#changes">Changes</a>
+      {% if news %}<a href="#news">Announcements</a>{% endif %}
       <a href="#partners">Partners</a>{% endif %}
       <a href="#health">Data health</a>
     </nav>
@@ -232,6 +235,29 @@
     </article>
     {% endfor %}
   </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if run and news %}
+<section id="news" aria-labelledby="news-heading">
+  <div class="section-head">
+    <h2 id="news-heading">Lateral announcements</h2>
+    <span class="muted">partner hires on firms' own news pages, last {{ news.days }} days</span>
+  </div>
+  <p class="review-intro">Headlines often don't name the partner, so these are for reading, not counted as changes.</p>
+  {% if news["items"] %}
+  <div class="cards">
+    {% for item in news["items"] %}
+    <article class="panel card">
+      <div>{% if item.mna %}<span class="badge MNA">M&amp;A</span> {% endif %}{% if item.new %}<span class="badge NEW">New</span> {% endif %}<span class="muted">{{ item.date }}</span></div>
+      <div class="name"><a href="{{ item.url }}" rel="noopener">{{ item.headline }}</a></div>
+      <div class="where">{{ item.firm }}</div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="panel empty">No partner-hire announcements found in the last {{ news.days }} days.</p>
   {% endif %}
 </section>
 {% endif %}

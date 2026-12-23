@@ -472,3 +472,70 @@ def test_listed_elsewhere_possible_move_wording():
 def test_dissolved_status_needs_a_date():
     with pytest.raises(ValueError):
         FirmConfig(id="x", name="X", status="DISSOLVED", reason="closed")
+
+
+# --- Lateral announcements -------------------------------------------------------
+
+
+def test_announcements_section_lists_mna_first_and_marks_new(conn):
+    from orbit.models import Announcement, NewsSource
+
+    run_id = store.create_run(conn)
+    conn.execute("UPDATE runs SET started_at = '2026-12-23T09:00:00+00:00'")
+    save_snapshot(conn, run_id, "omega", [_person("omega", "Jane Example")])
+    store.save_announcements(
+        conn,
+        run_id,
+        [
+            Announcement(
+                firm_id="omega",
+                url="https://o.test/1",
+                headline="Tax Partner Joins Omega",
+                published="2026-12-20",
+            ),
+            Announcement(
+                firm_id="omega",
+                url="https://o.test/2",
+                headline="M A Partner Joins Omega",
+                published="2026-12",
+            ),
+            Announcement(
+                firm_id="omega",
+                url="https://o.test/3",
+                headline="Old Partner Joins Omega",
+                published="2026-10-01",
+            ),
+        ],
+    )
+    source = NewsSource(
+        sitemaps=["https://o.test/s.xml"],
+        url_prefix="https://o.test/",
+        firm_words=["omega"],
+    )
+    config = OrbitConfig(
+        user_agent="test",
+        firms=[
+            FirmConfig(
+                id="omega", name="Omega LLP", enabled=True, status="ACTIVE", news=source
+            )
+        ],
+    )
+
+    data = build_report_data(conn, config)
+
+    items = data["news"]["items"]
+    assert [i["headline"] for i in items] == [
+        "M A Partner Joins Omega",
+        "Tax Partner Joins Omega",
+    ]
+    assert (items[0]["date"], items[0]["mna"], items[0]["new"]) == (
+        "Dec 2026",
+        True,
+        True,
+    )
+    text = visible_text(render(data | {"banner": None}))
+    assert "Lateral announcements" in text and "M&A New Dec 2026" in text
+
+
+def test_announcements_section_is_left_out_without_news_sources(demo_html):
+    assert 'id="news"' not in demo_html

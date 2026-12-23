@@ -14,13 +14,13 @@ the template only lays things out.
 """
 
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from orbit import store
+from orbit import news, store
 from orbit.models import Event, OrbitConfig
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
@@ -137,6 +137,7 @@ def build_report_data(conn, config: OrbitConfig) -> dict[str, Any]:
         kpis=kpi_cards(partners, firm_runs, config, changes, review, run_date),
         partners=partners,
         filters=filter_options(partners),
+        news=announcement_rows(conn, config, run_id, names),
     )
     return data
 
@@ -405,6 +406,40 @@ def filter_options(partners: list[dict]) -> dict[str, list[str]]:
         "offices": sorted({o for p in partners for o in p["offices"]}),
         "practices": sorted({x for p in partners for x in p["practices"]}),
     }
+
+
+def announcement_rows(
+    conn, config: OrbitConfig, run_id: int, names: dict[str, str]
+) -> dict[str, Any] | None:
+    """Lateral-hire releases from the last NEWS_WINDOW_DAYS before this run.
+
+    M&A ones first, then newest first. None if no firm has a news source, so
+    the template leaves the section out.
+    """
+    if not any(firm.news for firm in config.firms):
+        return None
+    run_day = datetime.fromisoformat(store.get_run_started_at(conn, run_id)).date()
+    since = run_day - timedelta(days=news.NEWS_WINDOW_DAYS)
+    rows = [
+        {
+            "firm": names.get(row["firm_id"], row["firm_id"]),
+            "headline": row["headline"],
+            "url": row["url"],
+            "date": _format_published(row["published"]),
+            "mna": news.mentions_mna(row["headline"]),
+            "new": row["first_seen_run"] == run_id,
+        }
+        for row in store.get_announcements_since(conn, since.isoformat())
+    ]
+    rows.sort(key=lambda row: not row["mna"])  # stable: keeps newest first
+    return {"days": news.NEWS_WINDOW_DAYS, "items": rows}
+
+
+def _format_published(published: str) -> str:
+    """'2026-12-21' -> '21 Dec 2026'; a month-only '2026-11' -> 'Nov 2026'."""
+    if len(published) == 7:
+        return datetime.strptime(published, "%Y-%m").strftime("%b %Y")
+    return _format_date(published)
 
 
 def _format_date(iso: str | None) -> str:
