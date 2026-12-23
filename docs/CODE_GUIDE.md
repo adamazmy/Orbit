@@ -180,9 +180,9 @@ ACTIVE, a one-line `reason`. A blocked firm can also carry an `evidence_url`,
 which the report links from that firm's data health row.
 
 - **ACTIVE** (enabled): Cravath, Weil, Milbank, Sullivan & Cromwell, Paul Weiss,
-  Kirkland, King & Spalding, Latham, Skadden.
-- **BLOCKED**: Simpson Thacher (robots.txt disallows its directory API),
-  Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
+  Kirkland, King & Spalding, Latham, Skadden, Simpson Thacher (BLOCKED until
+  its late-2026 site rebuild removed the disallowed API).
+- **BLOCKED**: Wachtell (Cloudflare bot challenge on `/attorneys`; evidence in
   `docs/evidence/wachtell-cloudflare.txt`) and Davis Polk (the Pantheon edge
   returns 403 to non-browser TLS clients even with honest headers; evidence in
   `docs/evidence/davispolk-curl-200.txt`) and Gibson Dunn (the same kind of
@@ -685,6 +685,28 @@ response shape, without email or phone; photo paths are fictional so the tests
 can check they never reach a record. Also checks the query string, the merge,
 `skip` paging, completeness and that an empty answer fails.
 
+### `orbit/adapters/simpson_thacher.py`
+Reads the JSON listing behind `/our-team/` on Simpson Thacher's rebuilt
+WordPress site (`/wp-json/stb/v1/staff-listing`, allowed by robots.txt;
+RECON.md section 4). One query carries every configured practice ID (a person
+in any of them is returned) and the partner position IDs, and is paged with
+`paged=` until `total_posts`, 15 cards at a time: 14 requests for 199 partners.
+- The answer's `html` holds one card per person, parsed with selectolax: name
+  (`.wp-avatar-name`), position, office badges and practice badges, which
+  carry IDs. A record's practices are only the configured ones on its card,
+  mapped to the names in config; the card's other practices are ignored.
+- `person_key` is the last part of the profile URL (`jo-doe`), not the whole
+  path: the folder before it is the role (`/partners/`, `/counsel/`), which
+  changes on promotion, and the person mustn't look like they left.
+- Completeness: unique profiles must equal `total_posts`; an empty page stops
+  paging, so a site change can't loop forever.
+
+### `tests/test_adapter_simpson_thacher.py` and `tests/fixtures/simpson_thacher/`
+Two fictional partners (Rowan Placeholder, Tamsin Q. Example) in the real
+card markup, with fictional photo paths so the tests can check they never
+reach a record. Also checks the query string, paging, completeness and that
+an empty answer fails.
+
 ### `tests/test_adapter_milbank.py` and `tests/fixtures/milbank/`
 The fixture keeps the card HTML structure of the 19 Nov response with three
 fictional people (Riley Q. Placeholder, Morgan Example, Casey Sample). The
@@ -702,7 +724,7 @@ Lateral-hire announcements from firms' own news pages, read through their
 sitemaps (RECON.md section 16). A firm opts in with a `news:` block in
 `firms.yaml` (`NewsSource`): the sitemap URLs, the URL prefix of its releases
 and `firm_words`, its own name as it appears in headlines. It works for any
-status, so Simpson Thacher (directory BLOCKED) has news too.
+status, so a firm whose directory is BLOCKED can still have news.
 
 - `collect_announcements` fetches each sitemap through the polite fetcher
   (one request per firm per run) and keeps a URL when it is under the prefix,

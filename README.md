@@ -46,11 +46,11 @@ pip install -e ".[dev]"
 
 **Run it on real data:**
 
-1. `orbit run` fetches the live partner lists from 9 firms (about 50 requests, under 2 minutes) and writes `reports/latest.html`. The very first run also reads Paul Weiss's ~560 profile pages once, which takes about 20 minutes; later runs only re-read profiles that changed.
+1. `orbit run` fetches the live partner lists from 10 firms and four firms' news sitemaps (about 70 requests, about 2 minutes) and writes `reports/latest.html`. The very first run also reads Paul Weiss's ~560 profile pages once, which takes about 20 minutes; later runs only re-read profiles that changed.
 2. Open it the same way (`start reports\latest.html` on Windows).
 3. Run `orbit run` again a week later to see real changes. `orbit report` rebuilds the page from the database without fetching anything.
 
-Then: `python -m pytest` runs all 255 tests offline.
+Then: `python -m pytest` runs all 264 tests offline.
 
 The first live `orbit run` records a baseline: there is nothing to compare it with yet, so changes appear from the second run onward. Real partner lists change slowly, so `orbit demo` plays two fictional weeks through the same pipeline and writes a report after each one. Each carries a banner saying which week it is. The demo uses a temporary database and never touches `data/orbit.db`.
 
@@ -88,12 +88,13 @@ Scope: people titled Partner in M&A, Private Equity or M&A-specific practices, i
 
 > This is the `phase-2` branch. The version submitted on 19 Nov 2026 is on `main` and covered 3 firms; this branch extends it to all 15.
 
-15 firms are listed in [`config/firms.yaml`](config/firms.yaml), and all of them have been assessed: 9 are collected, 5 are blocked and 1 is out of scope. Counts are from run 25 (23 Dec 2026), which tracked 1,691 partners in about 50 requests. Recon details per firm are in [RECON.md](RECON.md).
+15 firms are listed in [`config/firms.yaml`](config/firms.yaml), and all of them have been assessed: 10 are collected, 4 are blocked and 1 is out of scope. Counts are from run 27 (23 Dec 2026), which tracked 1,890 partners in about 70 requests. Recon details per firm are in [RECON.md](RECON.md).
 
-| Firm | Status | Partners (run 25) | Requests per run | Reason / notes |
+| Firm | Status | Partners (run 27) | Requests per run | Reason / notes |
 |---|---|---|---|---|
 | Kirkland & Ellis | ACTIVE | 625 | 2 | JSON API behind the directory. One request per practice (M&A 527, PE 599), merged by profile URL. |
 | Latham & Watkins | ACTIVE | 374 | 2 | Coveo search on Latham's own Coveo account, a documented third-party exception like Davis Polk's: gated on lw.com's robots.txt, and only five fields requested, so no contact details are downloaded. Each person is indexed once per site language (444 results = 374 people). |
+| Simpson Thacher & Bartlett | ACTIVE | 199 | 14 | The site was rebuilt on WordPress in late 2026. Its own listing endpoint (`/wp-json/stb/v1/staff-listing`, allowed by robots.txt) is filtered to partners in M&A, Corporate – M&A and Private Equity, 15 per page. Blocked before the rebuild (see below). |
 | Skadden, Arps, Slate, Meagher & Flom | ACTIVE | 159 | ~25 | JSON search API, 5–10 results per page. M&A 127, PE 104. |
 | Sullivan & Cromwell | ACTIVE | 119 | 1 | Solr search behind the directory, asking only for the fields Orbit keeps. |
 | King & Spalding | ACTIVE | 116 | 2 | JSON search API, one request per practice (M&A 85, PE 97). |
@@ -105,7 +106,6 @@ Scope: people titled Partner in M&A, Private Equity or M&A-specific practices, i
 | Davis Polk & Wardwell | BLOCKED | — | 0 | The site's edge (Pantheon) returns 403 to Orbit's HTTP client even with headers identical to curl, which gets 200. Treated as TLS fingerprinting. Not bypassed. Evidence: [docs/evidence/davispolk-curl-200.txt](docs/evidence/davispolk-curl-200.txt) |
 | Gibson, Dunn & Crutcher | BLOCKED | — | 0 | Same kind of Pantheon 403 to Orbit's client, even on robots.txt. The adapter is built and tested offline, ready if the block is lifted. Evidence: [docs/evidence/gibsondunn-403.txt](docs/evidence/gibsondunn-403.txt) |
 | Paul Hastings | BLOCKED | — | 0 | A Vercel security checkpoint (HTTP 429 JavaScript challenge) answers even robots.txt. Not bypassed. Evidence: [docs/evidence/paulhastings-vercel-429.txt](docs/evidence/paulhastings-vercel-429.txt) |
-| Simpson Thacher & Bartlett | BLOCKED | — | 0 | The directory API (`/dataservices`) is disallowed by robots.txt, and the allowed sitemap is stale (every entry dated 2021). See [RECON.md §4](RECON.md#4-simpson-thacher--bartlett--blocked-document-dont-build). |
 | Quinn Emanuel Urquhart & Sullivan | OUT OF SCOPE | — | 0 | Litigation-only firm: M&A litigation, no transactional M&A practice. |
 
 Requests per run exclude the one robots.txt read per site.
@@ -114,13 +114,13 @@ How accuracy is protected:
 - **Completeness checks in each adapter.** Every adapter compares what it collected with the total the site itself reports (for example Cravath's `total`, Weil's `TotalCount`, Kirkland's `TotalSearchResults`, Latham's `totalCount`), per practice where it queries practices separately. If they differ, the firm is marked FAILED, not stored as a short list.
 - **Health check.** A firm with 0 partners, or a drop of more than 30% against its last OK run, is marked SUSPECT and produces no change events that run. The report then shows its last good list, labelled as such. When the drop is real (Weil's wind-down), a person confirms it with `orbit confirm-drop <firm>`, and only then are the departures recorded. When a firm closes altogether, it is marked DISSOLVED in config and `orbit dissolve <firm>` records its remaining partners as departures once, keeping them open for move matching for 90 days instead of 28, since a closing firm's partners resettle over months.
 - **Diffs against the last OK run**, not simply the previous run, so one bad run doesn't create false joins and departures.
-- **Cross-firm moves.** A move is only asserted automatically when the names score 92 or more and the normalised first and last names are identical. Weaker matches (85 or more) are shown under "Needs review", and the underlying LEFT and JOINED are kept. When a new firm's first snapshot contains someone who recently left a tracked firm, that is also flagged for review as a possible move, using a stricter name rule because a whole list holds many look-alikes: the first snapshots of Kirkland, Skadden and Latham flagged 12 recent Weil departures this way.
+- **Cross-firm moves.** A move is only asserted automatically when the names score 92 or more and the normalised first and last names are identical. Weaker matches (85 or more) are shown under "Needs review", and the underlying LEFT and JOINED are kept. When a new firm's first snapshot contains someone who recently left a tracked firm, that is also flagged for review as a possible move, using a stricter name rule because a whole list holds many look-alikes: the first snapshots of Kirkland, Skadden, Latham and Simpson Thacher flagged 13 recent Weil departures this way.
 - **Milbank's practice filters combine with AND, not OR.** Three filters at once returned 9 partners, not 59, so the adapter queries each practice separately and merges.
 - **Real-world checks** against known facts are in [RECON.md](RECON.md#real-world-validation).
 
 Known limitation: matching is by name, so a partner whose name changes as they move shows as a separate LEFT and JOINED, not a move.
 
-**Lateral announcements.** Kirkland, Latham, King & Spalding and Simpson Thacher also have their news sitemaps read (one request each per run) for partner-hire releases in the last 30 days, which the report lists with links and tags as M&A when the headline says so. Simpson Thacher's directory is blocked, but its news isn't, so this is the one view Orbit has of its hires. Headlines often don't name the partner, so these are for reading and never counted as changes. Run 26 found 24, including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil. Details in [RECON.md](RECON.md) section 16.
+**Lateral announcements.** Kirkland, Latham, King & Spalding and Simpson Thacher also have their news sitemaps read (one request each per run) for partner-hire releases in the last 30 days, which the report lists with links and tags as M&A when the headline says so. Headlines often don't name the partner, so these are for reading and never counted as changes. Run 26 found 24, including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil. Details in [RECON.md](RECON.md) section 16.
 
 [↑ Back to contents](#contents)
 
@@ -181,7 +181,7 @@ The brief is bigger than six hours on purpose, so these were choices, not oversi
 - A web app. A server, logins and hosting would add setup and failure points for a report that's read once a week. A single HTML file opens anywhere and can be emailed. If Pinpoint later wants it live and shared, the same database can sit behind a small web app.
 - LinkedIn and third-party news scraping. LinkedIn's terms forbid it, and news coverage is patchy. Firm directories are the most reliable public source of who is where; on this branch, firms' own hire announcements are read from their news sitemaps as a supplement.
 - AI (LLM) parsing as the main extraction method. Each site's own data is structured, so plain parsing is cheaper, predictable, and can't invent partners. LLMs make more sense later for messy sources such as press releases.
-- Covering all 15 firms in the first version. I prioritised a reliable pipeline over coverage: 3 working firms at submission. On this branch all 15 are assessed (9 collected, 5 blocked, 1 out of scope), each added as a small, contained change (see [How it holds up as it grows](#how-it-holds-up-as-it-grows-and-what-id-change-first)).
+- Covering all 15 firms in the first version. I prioritised a reliable pipeline over coverage: 3 working firms at submission. On this branch all 15 are assessed (10 collected, 4 blocked, 1 out of scope), each added as a small, contained change (see [How it holds up as it grows](#how-it-holds-up-as-it-grows-and-what-id-change-first)).
 - Narrowing Cravath to M&A only. Cravath's site only offers "Corporate", which includes capital markets and finance partners. Its practice tags on individual profiles could narrow this later.
 - Notifications, opportunity signals and per-partner briefings. Alerts and a review queue are in [What I'd change first](#how-it-holds-up-as-it-grows-and-what-id-change-first); signals and briefings are in [How this feeds Future Recruiter AI](#how-this-feeds-future-recruiter-ai). The stored events and history already support them, but each one is a feature on top of a core that had to be right first.
 - Postgres, cloud hosting, CRM integration, multiple users. None are needed at this scale. SQLite is a single file with no setup. These become worth it once multiple people use Orbit daily.
@@ -220,7 +220,7 @@ The brief asks to treat websites and personal data as a production system would.
 
 - **robots.txt is checked before every request.** Disallowed paths are never fetched.
 - **It identifies itself honestly.** Every request uses the User-Agent `OrbitBot/0.1`, with a link to this repository, never a disguised browser string.
-- **It's slow and light.** At least 2 seconds between requests to the same site, robots.txt read once per site per run, every response saved locally, and one run a week. A full run of all nine active firms makes about 50 requests (run 25: 38 data requests plus one robots.txt per site), most of them Skadden's small result pages.
+- **It's slow and light.** At least 2 seconds between requests to the same site, robots.txt read once per site per run, every response saved locally, and one run a week. A full run of all ten active firms makes about 70 requests (run 27: 56 data requests, including four news sitemaps, plus one robots.txt per site), most of them Skadden's and Simpson Thacher's small result pages.
 - **It prefers each site's own data source.** Where a directory page loads its results from a JSON endpoint, Orbit uses that one request rather than crawling pages.
 - **It never bypasses protection.** No CAPTCHA solving, no headless browsers to get past challenges, no impersonating browsers.
 
@@ -228,7 +228,7 @@ The brief asks to treat websites and personal data as a production system would.
 
 | Firm | What I found | Decision |
 |---|---|---|
-| Simpson Thacher | A clean JSON API, but robots.txt disallows `/dataservices`. The permitted sitemap is dated 2021 and misses recent hires. | Not used. Marked BLOCKED. |
+| Simpson Thacher | Before its late-2026 rebuild: a clean JSON API, but robots.txt disallowed `/dataservices`, and the permitted sitemap was dated 2021. | Not used; BLOCKED until the new site's own listing endpoint turned out to be allowed (23 Dec). |
 | Wachtell | robots.txt allows `/attorneys`, but Cloudflare serves a bot challenge (`403`, `Cf-Mitigated: challenge`). | Not bypassed. Marked BLOCKED. [Evidence](docs/evidence/wachtell-cloudflare.txt) |
 | Davis Polk | The site's edge server rejects Python's connection type with `403`, even with honest headers, while curl on the same machine gets `200`. | Not routed through curl: that would rely on a connection-fingerprint quirk, wouldn't work the same on other machines, and would go against the site's evident intent. Marked BLOCKED. [Evidence](docs/evidence/davispolk-curl-200.txt) |
 | Cravath | robots.txt blocks filtered directory pages (`/people/index.html?`), not the search endpoint behind them. | Used the endpoint, at the same low rate. |

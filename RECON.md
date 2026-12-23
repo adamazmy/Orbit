@@ -52,8 +52,16 @@ Recon done by hand on 18 Nov 2026. This is the source of truth for building adap
 - robots.txt: only disallows `/people/index.html?` (filtered HTML directory). `/_site/search` is NOT disallowed. Never request `/people/index.html?...`.
 - **Expected: 65 partners.**
 
-## 4. Simpson Thacher & Bartlett — BLOCKED (document, don't build)
+## 4. Simpson Thacher & Bartlett — BUILD (WordPress listing endpoint; was BLOCKED until the site rebuild)
 
+**23 Dec 2026, re-check after the site rebuild** (curl with Orbit's User-Agent, 6 requests, HTTP 200 throughout, no challenge):
+- The site now runs on WordPress. robots.txt disallows only `/wp-admin/` (and allows `/wp-admin/admin-ajax.php`); the old `/dataservices` API is gone. The staff sitemaps are current (lastmod Nov–Dec 2026) and put the role in the URL (`/our-team/partners/<name>/`).
+- The people page `/our-team/` loads its cards from `GET /wp-json/stb/v1/staff-listing` (the site's own script, `stbStaffData.restUrl`). Filters are comma-separated IDs in the query string; the nonce in the page is only used by an admin-ajax fallback, not by this endpoint. No token or login.
+- IDs from the page's filters: positions Chair of the Executive Committee `8103`, Partner `7972`, Partner and General Counsel `8135`; practices Mergers and Acquisitions `103036`, Corporate – M&A `103037`, Private Equity `132020` (the `practice` filter, not `client-solution`: a first probe with `client-solution=` returned 0).
+- `position=8103,7972,8135&practice=103036,103037,132020&paged=1` returned `total_posts: 199`, 15 cards per page. Each card has name, position, office and practice badges (with IDs) and the profile URL. No emails or phone numbers; a photo, never read. All 15 cards on page 1 carried at least one of the three practices.
+- Built: `orbit/adapters/simpson_thacher.py`, 14 page requests per run. First live run (run 27): 199 partners, matching `total_posts`; Nick Appleton (London) and Alison Z. Preiss (New York) present, as noted below. Its first snapshot flagged David B. Gail (left Weil) as a possible move, and Matthew M. Kelly as listed at both Cravath and Simpson Thacher (review).
+
+**Before the rebuild (Nov 2026), kept for the record:**
 - Found a clean JSON API (`POST /dataservices/.../AttorneyLookup/TeamMembers`), but **robots.txt disallows `/dataservices`**. Not used.
 - Permitted fallback `sitemap-directory.xml` is **stale**: every `lastmod` is 2021-02-24; recent hires (Alison Preiss, Nick Appleton) missing; current partners still under `/associates/`.
 - Live site confirms Alison Preiss and Nick Appleton are partners there (useful as cross-firm-move facts for the README). Public sources: Preiss from Wachtell, [Bloomberg Law, 20 Jan 2026](https://news.bloomberglaw.com/esg/simpson-thacher-hires-wachtell-dealmaker-in-strategic-m-a-move); Appleton from Kirkland, [Simpson Thacher announcement, 30 Oct 2025](https://www.stblaw.com/about-us/news/view/2025/10/30/simpson-thacher-adds-m-a-partner-in-london) and [profile](https://www.stblaw.com/our-team/partners/nick---appleton).
@@ -184,7 +192,7 @@ Recon 23 Dec 2026, 16:22–16:30, **with Orbit's own HTTP client** (httpx, Orbit
 - Orbit cannot read robots.txt, so it fetches nothing on the site. **Not bypassed:** no browser, challenge solving or impersonation. Status BLOCKED in `config/firms.yaml`; no adapter written.
 - Evidence: [docs/evidence/paulhastings-vercel-429.txt](docs/evidence/paulhastings-vercel-429.txt).
 
-All 15 firms are now assessed.
+All 15 firms are now assessed (Simpson Thacher re-assessed after its site rebuild: now collected).
 
 ## 16. Firm news pages — lateral-hire announcements (Kirkland, Latham, King & Spalding, Simpson Thacher)
 
@@ -200,7 +208,7 @@ Recon 23 Dec 2026, curl and Orbit's fetcher with Orbit's User-Agent: 9 robots.tx
 - **Dates:** the month in the URL is preferred (it never changes); lastmod is used otherwise, and changes if a page is edited. Simpson Thacher's older posts carry November 2026 lastmods from its site migration, which the 30-day window keeps out.
 - **Limits:** headlines often don't name the partner ("Prominent Private Equity M&A Partner Joins Latham in New York"), releases cover arrivals only, and many aren't M&A. So announcements are listed in the report for reading, tagged M&A when the headline says so, and never turned into events.
 - **First live run (run 26):** 24 announcements in 5 requests (Simpson Thacher 8, Latham 7, Kirkland 6, K&S 3), including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil.
-- **Follow-up:** Simpson Thacher's site rebuild may make its directory collectible (section 4 recorded the old `/dataservices` API as disallowed). To be re-checked.
+- **Follow-up done:** the rebuild did make Simpson Thacher's directory collectible; see section 4.
 
 ---
 
