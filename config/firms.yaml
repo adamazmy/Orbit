@@ -83,6 +83,11 @@ firms:
     enabled: false
     status: BLOCKED
     reason: Directory API is disallowed by robots.txt (/dataservices) and the allowed sitemap is stale (2021).
+    news:   # lateral-hire releases, read from the news sitemap (RECON.md section 16)
+      sitemaps:
+        - https://www.stblaw.com/post-sitemap1.xml
+      url_prefix: https://www.stblaw.com/
+      firm_words: ["simpson thacher"]
 
   - id: quinn-emanuel
     name: Quinn Emanuel Urquhart & Sullivan
@@ -95,6 +100,11 @@ firms:
     enabled: true
     status: ACTIVE
     directory_url: https://www.kirkland.com/lawyers
+    news:   # lateral-hire releases, read from the news sitemap (RECON.md section 16)
+      sitemaps:
+        - https://www.kirkland.com/sitemap/news
+      url_prefix: https://www.kirkland.com/news/press-release/
+      firm_words: ["kirkland"]
     source:
       # The directory page POSTs its filters to this API (allowed by robots.txt).
       # Recon 23 Dec: RECON.md section 10.
@@ -117,6 +127,11 @@ firms:
     enabled: true
     status: ACTIVE
     directory_url: https://www.lw.com/en/people
+    news:   # lateral-hire releases, read from the news sitemap (RECON.md section 16)
+      sitemaps:
+        - https://www.lw.com/sitemap_set/sitemap_newsroom.xml
+      url_prefix: https://www.lw.com/en/news/
+      firm_words: ["latham"]
     source:
       # The directory is a Coveo search page. Documented exception (CLAUDE.md,
       # RECON.md section 12): the search runs on Latham's own Coveo org, so
@@ -188,6 +203,11 @@ firms:
     enabled: true
     status: ACTIVE
     directory_url: https://www.kslaw.com/people
+    news:   # lateral-hire releases, read from the news sitemap (RECON.md section 16)
+      sitemaps:
+        - https://www.kslaw.com/sitemap.xml
+      url_prefix: https://www.kslaw.com/about/news/
+      firm_words: ["king spalding", "the firm"]
     source:
       # The directory POSTs a JSON query to this API (robots.txt allows /).
       # Recon 23 Dec: RECON.md section 11.

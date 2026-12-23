@@ -186,6 +186,22 @@ Recon 23 Dec 2026, 16:22–16:30, **with Orbit's own HTTP client** (httpx, Orbit
 
 All 15 firms are now assessed.
 
+## 16. Firm news pages — lateral-hire announcements (Kirkland, Latham, King & Spalding, Simpson Thacher)
+
+Recon 23 Dec 2026, curl and Orbit's fetcher with Orbit's User-Agent: 9 robots.txt files, then 11 requests (news listing pages and sitemaps). HTTP 200 throughout, no challenge.
+
+- **Why sitemaps:** each firm's news sitemap is allowed by robots.txt and lists every release URL; the slug carries the headline. One request per firm per run finds recent hire releases without opening an article. Listing pages differ per firm (Latham's is driven by Coveo, Kirkland's `/news` is a 404, K&S moved to `/insights`), so sitemaps are the one route that works for all four.
+- **Sources** (`news:` in `config/firms.yaml`):
+  - Kirkland: `/sitemap/news`, ~10,000 URLs, no lastmod; the publishing month is in the URL (`/news/press-release/2026/11/...`). ~1.4 MB.
+  - Latham: `/sitemap_set/sitemap_newsroom.xml`, lastmod on every URL plus the month in the URL; English copies under `/en/news/`. ~4.4 MB. Read from lw.com, not through Coveo, so the Coveo exception (section 12) is unchanged.
+  - King & Spalding: `/sitemap.xml` (whole site, ~6,650 URLs, ~1.6 MB); releases under `/about/news/` (case varies), dated by lastmod only.
+  - Simpson Thacher: WordPress, newest posts in `/post-sitemap1.xml` (lastmod per URL). Its robots.txt now disallows only `/wp-admin/`.
+- **Filter:** a hire word (join(s), adds, welcomes, hires), the firm's own name (drops client news such as "coreweave-joins-..."), and no deal words (advises, represents). Last 30 days only.
+- **Dates:** the month in the URL is preferred (it never changes); lastmod is used otherwise, and changes if a page is edited. Simpson Thacher's older posts carry November 2026 lastmods from its site migration, which the 30-day window keeps out.
+- **Limits:** headlines often don't name the partner ("Prominent Private Equity M&A Partner Joins Latham in New York"), releases cover arrivals only, and many aren't M&A. So announcements are listed in the report for reading, tagged M&A when the headline says so, and never turned into events.
+- **First live run (run 26):** 24 announcements in 5 requests (Simpson Thacher 8, Latham 7, Kirkland 6, K&S 3), including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil.
+- **Follow-up:** Simpson Thacher's site rebuild may make its directory collectible (section 4 recorded the old `/dataservices` API as disallowed). To be re-checked.
+
 ---
 
 ## Real-world validation
