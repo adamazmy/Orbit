@@ -138,9 +138,22 @@ firms:
 
   - id: king-spalding
     name: King & Spalding
-    enabled: false
-    status: NOT_ASSESSED
-    reason: Not yet assessed.
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.kslaw.com/people
+    source:
+      # The directory POSTs a JSON query to this API (robots.txt allows /).
+      # Recon 23 Dec: RECON.md section 11.
+      search_url: https://www.kslaw.com/api/search
+      profile_base_url: https://www.kslaw.com
+      profile_prefix: /people/
+      position_title: Partner   # sent as the Title filter
+      # Filters are the site's own labels. One query per capability, merged by
+      # profile URL (M&A had 85 partners on 23 Dec).
+      practices:
+        "Mergers & Acquisitions (M&A)": Mergers & Acquisitions
+        "Private Equity": Private Equity
+      page_size: 100
 
   - id: paul-weiss
     name: Paul, Weiss, Rifkind, Wharton & Garrison

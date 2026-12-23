@@ -1,0 +1,37 @@
+{
+  "searchQuery": "",
+  "page": 1,
+  "pageSize": 100,
+  "totalPages": 1,
+  "totalHits": 2,
+  "hits": [
+    {
+      "title": "Morgan  Placeholder",
+      "url": "/people/morgan-placeholder",
+      "category": "people",
+      "categoryLabel": "",
+      "metadata": {
+        "PersonName": "Morgan  Placeholder",
+        "BusinessTitle": "Partner",
+        "PersonImage": "/getContentAsset/fictional/Placeholder-Morgan.webp?language=en",
+        "OfficesJson": "[{\"Name\":\"Atlanta\",\"Url\":\"/offices/atlanta\"}]",
+        "Capabilities": "Real Estate & Funds",
+        "Kind": "people"
+      }
+    },
+    {
+      "title": "Casey R. Example (Ray)",
+      "url": "/people/casey-example",
+      "category": "people",
+      "categoryLabel": "",
+      "metadata": {
+        "PersonName": "Casey R. Example (Ray)",
+        "BusinessTitle": "Partner",
+        "PersonImage": "/getContentAsset/fictional/Example-Casey.webp?language=en",
+        "OfficesJson": "[{\"Name\":\"London\",\"Url\":\"/offices/london\"},{\"Name\":\"Dubai\",\"Url\":\"/offices/dubai\"}]",
+        "Capabilities": "Mergers & Acquisitions (M&A)",
+        "Kind": "people"
+      }
+    }
+  ]
+}
