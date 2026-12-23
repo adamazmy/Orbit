@@ -80,9 +80,21 @@ firms:
 
   - id: simpson-thacher
     name: Simpson Thacher & Bartlett
-    enabled: false
-    status: BLOCKED
-    reason: Directory API is disallowed by robots.txt (/dataservices) and the allowed sitemap is stale (2021).
+    enabled: true
+    status: ACTIVE
+    directory_url: https://www.stblaw.com/our-team/
+    source:
+      # The JSON listing behind /our-team/ (WordPress, allowed by robots.txt; RECON.md section 4).
+      listing_url: https://www.stblaw.com/wp-json/stb/v1/staff-listing
+      filter_taxonomies: client-solution,office,position,school   # sent by the site's own page
+      # Chair of the Executive Committee, Partner, Partner and General Counsel.
+      position_ids: [8103, 7972, 8135]
+      profile_prefix: https://www.stblaw.com/our-team/
+      # Practice IDs -> the names Orbit shows (23 Dec: 199 partners in any of them).
+      practices:
+        "103036": Mergers and Acquisitions
+        "103037": Corporate – M&A
+        "132020": Private Equity
     news:   # lateral-hire releases, read from the news sitemap (RECON.md section 16)
       sitemaps:
         - https://www.stblaw.com/post-sitemap1.xml
