@@ -742,8 +742,16 @@ status, so a firm whose directory is BLOCKED can still have news.
 
 Why announcements are never events: headlines often don't name the partner
 ("Prominent Private Equity M&A Partner Joins Latham in New York"), and
-releases cover arrivals only. A later step will match this run's JOINED and
-MOVED names against them and attach the release as a source.
+releases cover arrivals only.
+
+When a headline does name someone, `names_person(headline, full_name)` links
+the two. It needs the person's first name and then their last name, at most
+`MAX_NAME_GAP` (2) words apart, so a middle name may be in either the
+headline or the list ("Craig Fagan" matches "Craig Liam Fagan"), but a first
+name from one person and a surname from another ("Ian ... Fagan") don't
+match. Both sides go through `normalise_name`, so accents, initials and
+nicknames ("Bill" for William) are handled as in the diff. One-word names
+never match.
 
 Stored in the `announcements` table (one row per URL, with the first run that
 saw it; `store.save_announcements`, `store.get_announcements_since`).
@@ -836,7 +844,15 @@ sits above it. Sections, top to bottom:
      `news:` block): hire releases from the 30 days before the run, M&A-tagged
      ones first, then newest first, each with its date ("Nov 2026" when only
      the month is known), headline link and a "New" badge if this run found
-     it. Said plainly to be for reading, not counted as changes.
+     it. Said plainly to be for reading, not counted as changes. A release
+     that names partners on that firm's list shows "On <firm>'s list:" with
+     links to their profiles.
+   - Release links on changes (`release_link`): a JOINED, MOVED or
+     POSSIBLE_MOVE card whose name appears in a release by the firm the person
+     arrived at gets "Announced by <firm>: read the release". Releases are
+     loaded once per report by `recent_releases`. A POSSIBLE_MOVE with a
+     release still sits under "Needs review": the release is evidence for the
+     reader, and the rule that fuzzy matches are never asserted stays.
 3. **Data health:** one row per firm in config (`health_rows`), with this
    run's partner count, the date of its last OK collection
    (`last_success_dates`), and a badge in recruiter wording (`STATUS_LABELS`):

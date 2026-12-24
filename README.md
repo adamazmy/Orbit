@@ -50,7 +50,7 @@ pip install -e ".[dev]"
 2. Open it the same way (`start reports\latest.html` on Windows).
 3. Run `orbit run` again a week later to see real changes. `orbit report` rebuilds the page from the database without fetching anything.
 
-Then: `python -m pytest` runs all 264 tests offline.
+Then: `python -m pytest` runs all 267 tests offline.
 
 The first live `orbit run` records a baseline: there is nothing to compare it with yet, so changes appear from the second run onward. Real partner lists change slowly, so `orbit demo` plays two fictional weeks through the same pipeline and writes a report after each one. Each carries a banner saying which week it is. The demo uses a temporary database and never touches `data/orbit.db`.
 
@@ -120,7 +120,7 @@ How accuracy is protected:
 
 Known limitation: matching is by name, so a partner whose name changes as they move shows as a separate LEFT and JOINED, not a move.
 
-**Lateral announcements.** Kirkland, Latham, King & Spalding and Simpson Thacher also have their news sitemaps read (one request each per run) for partner-hire releases in the last 30 days, which the report lists with links and tags as M&A when the headline says so. Headlines often don't name the partner, so these are for reading and never counted as changes. Run 26 found 24, including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil. Details in [RECON.md](RECON.md) section 16.
+**Lateral announcements.** Kirkland, Latham, King & Spalding and Simpson Thacher also have their news sitemaps read (one request each per run) for partner-hire releases in the last 30 days, which the report lists with links and tags as M&A when the headline says so. Headlines often don't name the partner, so these are for reading and never counted as changes. When a headline does name a partner on that firm's list, the report links the two: the release shows the partner's profile, and a Joined or Moved card for that person shows "Announced by" the firm with the release (a possible move still stays under review). Run 26 found 24, including Simpson Thacher adding M&A partners in Dallas and Kirkland's 40-lawyer PE/M&A group from Weil. Details in [RECON.md](RECON.md) section 16.
 
 [↑ Back to contents](#contents)
 
