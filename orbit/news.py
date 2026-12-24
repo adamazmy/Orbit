@@ -7,7 +7,8 @@ hire releases without opening any article. See RECON.md section 16.
 
 These are shown in the report for a recruiter to read. Headlines often don't
 name who joined ("Prominent Private Equity M&A Partner Joins Latham"), so they
-are never turned into JOINED events.
+are never turned into JOINED events. When a headline does name someone on the
+firm's partner list, the report links the two (names_person).
 """
 
 import logging
@@ -17,6 +18,7 @@ from urllib.parse import unquote
 
 from orbit.fetch import Fetcher
 from orbit.models import Announcement, FirmConfig, NewsSource
+from orbit.normalise import NICKNAMES, normalise_name
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,9 @@ LASTMOD = re.compile(r"<lastmod>\s*([^<]+?)\s*</lastmod>", re.IGNORECASE)
 URL_MONTH = re.compile(r"/(20\d\d)/(\d\d)/")
 # WordPress sometimes ends a slug with the date: "...-in-london-2026-08-26".
 TRAILING_DATE = re.compile(r"\s20\d\d \d\d \d\d$")
+# Words allowed between a first and last name in a headline: middle names
+# ("Craig Liam Fagan" is announced as "Craig Fagan", and the reverse).
+MAX_NAME_GAP = 2
 
 
 def collect_announcements(
@@ -135,3 +140,21 @@ def is_hire(headline: str, firm_words: list[str]) -> bool:
         and not DEAL_WORDS.search(text)
         and any(word in text for word in firm_words)
     )
+
+
+def names_person(headline: str, full_name: str) -> bool:
+    """The headline names this person: their first name, then their last name.
+
+    Up to MAX_NAME_GAP words may sit between (middle names). Both names must be
+    there, in that order, so "Mark" in one name and "Seidman" in another never
+    match. Nicknames count ("Bill" for William), as in normalise_name.
+    """
+    name = normalise_name(full_name).split()
+    if len(name) < 2:
+        return False
+    first, last = name[0], name[-1]
+    words = [NICKNAMES.get(word, word) for word in normalise_name(headline).split()]
+    for i, word in enumerate(words):
+        if word == first and last in words[i + 1 : i + 2 + MAX_NAME_GAP]:
+            return True
+    return False

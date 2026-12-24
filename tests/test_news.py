@@ -14,6 +14,7 @@ from orbit.news import (
     is_hire,
     is_recent,
     mentions_mna,
+    names_person,
     published_date,
 )
 
@@ -86,6 +87,16 @@ def test_is_hire_needs_a_hire_word_and_the_firms_own_name():
     assert not is_hire("Fictional corp joins industry committee", ["simpson thacher"])
     # Deal news that happens to use a hire word.
     assert not is_hire("Kirkland advises client as it joins fund", ["kirkland"])
+
+
+def test_names_person_needs_first_then_last_name_close_together():
+    headline = "King Spalding adds Ian Example and Craig Fagan in London"
+    assert names_person(headline, "Ian Example")
+    assert names_person(headline, "Craig Liam Fagan")  # middle name left out
+    assert names_person("Bill Example joins Omega", "William J. Example")  # nickname
+    assert not names_person(headline, "Ian Fagan")  # first and last from two people
+    assert not names_person("Example joins Omega", "Ian Example")  # surname only
+    assert not names_person(headline, "Cher")  # one-word names never match
 
 
 def test_announcements_in_sitemap_keeps_recent_hires_in_scope():
