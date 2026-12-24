@@ -539,3 +539,55 @@ def test_announcements_section_lists_mna_first_and_marks_new(conn):
 
 def test_announcements_section_is_left_out_without_news_sources(demo_html):
     assert 'id="news"' not in demo_html
+
+
+def _omega_with_release(conn, headline):
+    """A run with Jane Example at Omega and one Omega release, plus the config."""
+    from orbit.models import Announcement, NewsSource
+
+    run_id = store.create_run(conn)
+    conn.execute("UPDATE runs SET started_at = '2026-12-23T09:00:00+00:00'")
+    save_snapshot(conn, run_id, "omega", [_person("omega", "Jane Example")])
+    release = Announcement(
+        firm_id="omega", url="https://o.test/1", headline=headline, published="2026-12"
+    )
+    store.save_announcements(conn, run_id, [release])
+    source = NewsSource(
+        sitemaps=["https://o.test/s.xml"],
+        url_prefix="https://o.test/",
+        firm_words=["omega"],
+    )
+    firm = FirmConfig(
+        id="omega", name="Omega LLP", enabled=True, status="ACTIVE", news=source
+    )
+    return run_id, OrbitConfig(user_agent="test", firms=[firm])
+
+
+def test_announcement_names_the_listed_partner(conn):
+    _, config = _omega_with_release(conn, "M A partner Jane Example joins Omega")
+
+    data = build_report_data(conn, config)
+
+    assert data["news"]["items"][0]["listed"] == [
+        {"name": "Jane Example", "url": "https://omega.test/people/jane-example"}
+    ]
+    assert "On Omega LLP's list: Jane Example" in visible_text(
+        render(data | {"banner": None})
+    )
+
+
+def test_joined_change_links_the_firms_release(conn):
+    from orbit.models import Event
+
+    run_id, config = _omega_with_release(conn, "Jane Example joins Omega")
+    joined = Event(type="JOINED", name="Jane Example", to_firm="omega", details={})
+    other = Event(type="JOINED", name="Sam Sample", to_firm="omega", details={})
+    store.save_events(conn, run_id, [joined, other])
+
+    changes = {c["name"]: c for c in build_report_data(conn, config)["changes"]}
+
+    assert changes["Jane Example"]["announced"] == {
+        "firm": "Omega LLP",
+        "url": "https://o.test/1",
+    }
+    assert "announced" not in changes["Sam Sample"]

@@ -29,6 +29,8 @@ TEMPLATE_NAME = "report.html.j2"
 # Most important first: a move is the headline, then arrivals and departures.
 CHANGE_ORDER = ["MOVED", "JOINED", "LEFT", "OFFICE_CHANGED", "TITLE_CHANGED"]
 REVIEW_TYPES = ("POSSIBLE_MOVE", "LISTED_AT_TWO_FIRMS")
+# Changes where someone arrived at a firm, which that firm may have announced.
+ANNOUNCED_TYPES = ("JOINED", "MOVED", "POSSIBLE_MOVE")
 # Why a firm's partner list comes from an earlier run instead of this one.
 STALE_REASONS = {
     "SUSPECT": "this run looked broken",
@@ -118,8 +120,16 @@ def build_report_data(conn, config: OrbitConfig) -> dict[str, Any]:
     notes = stale_notes(run_id, firm_runs, snapshots)
     partners = partner_rows(conn, snapshots, names)
     baseline = baseline_firms(conn, run_id, firm_runs, names)
-    changes = [describe_event(e, names) for e in sort_changes(events)]
-    review = [describe_event(e, names) for e in events if e.type in REVIEW_TYPES]
+    releases = recent_releases(conn, config, run_id)
+    changes = [
+        describe_event(e, names) | release_link(e, releases, names)
+        for e in sort_changes(events)
+    ]
+    review = [
+        describe_event(e, names) | release_link(e, releases, names)
+        for e in events
+        if e.type in REVIEW_TYPES
+    ]
     health = health_rows(
         config, firm_runs, snapshots, last_success_dates(conn, run_id, firm_runs)
     )
@@ -137,7 +147,7 @@ def build_report_data(conn, config: OrbitConfig) -> dict[str, Any]:
         kpis=kpi_cards(partners, firm_runs, config, changes, review, run_date),
         partners=partners,
         filters=filter_options(partners),
-        news=announcement_rows(conn, config, run_id, names),
+        news=announcement_rows(releases, run_id, names, partners),
     )
     return data
 
@@ -408,29 +418,63 @@ def filter_options(partners: list[dict]) -> dict[str, list[str]]:
     }
 
 
-def announcement_rows(
-    conn, config: OrbitConfig, run_id: int, names: dict[str, str]
-) -> dict[str, Any] | None:
-    """Lateral-hire releases from the last NEWS_WINDOW_DAYS before this run.
+def recent_releases(conn, config: OrbitConfig, run_id: int) -> list | None:
+    """Hire releases from the last NEWS_WINDOW_DAYS before this run, newest first.
 
-    M&A ones first, then newest first. None if no firm has a news source, so
-    the template leaves the section out.
+    None if no firm has a news source, so the report leaves the section out.
     """
     if not any(firm.news for firm in config.firms):
         return None
     run_day = datetime.fromisoformat(store.get_run_started_at(conn, run_id)).date()
     since = run_day - timedelta(days=news.NEWS_WINDOW_DAYS)
-    rows = [
-        {
-            "firm": names.get(row["firm_id"], row["firm_id"]),
-            "headline": row["headline"],
-            "url": row["url"],
-            "date": _format_published(row["published"]),
-            "mna": news.mentions_mna(row["headline"]),
-            "new": row["first_seen_run"] == run_id,
-        }
-        for row in store.get_announcements_since(conn, since.isoformat())
-    ]
+    return store.get_announcements_since(conn, since.isoformat())
+
+
+def release_link(event: Event, releases: list | None, names: dict) -> dict[str, Any]:
+    """{"announced": ...} if the firm someone arrived at announced them by name.
+
+    Evidence for the reader, not proof: a POSSIBLE_MOVE stays under review.
+    """
+    if not releases or event.type not in ANNOUNCED_TYPES:
+        return {}
+    for row in releases:
+        if row["firm_id"] == event.to_firm and news.names_person(
+            row["headline"], event.name
+        ):
+            firm = names.get(row["firm_id"], row["firm_id"])
+            return {"announced": {"firm": firm, "url": row["url"]}}
+    return {}
+
+
+def announcement_rows(
+    releases: list | None, run_id: int, names: dict[str, str], partners: list[dict]
+) -> dict[str, Any] | None:
+    """The announcements section: M&A releases first, then newest first.
+
+    Each release lists the partners on that firm's list whose name it gives,
+    so the reader can go from the news to the profile.
+    """
+    if releases is None:
+        return None
+    rows = []
+    for row in releases:
+        firm = names.get(row["firm_id"], row["firm_id"])
+        rows.append(
+            {
+                "firm": firm,
+                "headline": row["headline"],
+                "url": row["url"],
+                "date": _format_published(row["published"]),
+                "mna": news.mentions_mna(row["headline"]),
+                "new": row["first_seen_run"] == run_id,
+                "listed": [
+                    {"name": p["name"], "url": p["url"]}
+                    for p in partners
+                    if p["firm"] == firm
+                    and news.names_person(row["headline"], p["name"])
+                ],
+            }
+        )
     rows.sort(key=lambda row: not row["mna"])  # stable: keeps newest first
     return {"days": news.NEWS_WINDOW_DAYS, "items": rows}
 

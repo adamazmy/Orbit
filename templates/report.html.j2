@@ -215,6 +215,7 @@
       <div class="name">{% if change.link %}<a href="{{ change.link }}" rel="noopener">{{ change.name }}</a>{% else %}{{ change.name }}{% endif %}</div>
       <div class="where">{{ change.where }}</div>
       {% if change.detail %}<div class="detail">{{ change.detail }}</div>{% endif %}
+      {% if change.announced %}<div class="detail">Announced by {{ change.announced.firm }}: <a href="{{ change.announced.url }}" rel="noopener">read the release</a></div>{% endif %}
     </article>
     {% endfor %}
   </div>
@@ -232,6 +233,7 @@
       <div class="name">{% if item.link %}<a href="{{ item.link }}" rel="noopener">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</div>
       <div class="where">{{ item.where }}</div>
       <div class="detail">{{ item.detail }}</div>
+      {% if item.announced %}<div class="detail">Announced by {{ item.announced.firm }}: <a href="{{ item.announced.url }}" rel="noopener">read the release</a></div>{% endif %}
     </article>
     {% endfor %}
   </div>
@@ -253,6 +255,7 @@
       <div>{% if item.mna %}<span class="badge MNA">M&amp;A</span> {% endif %}{% if item.new %}<span class="badge NEW">New</span> {% endif %}<span class="muted">{{ item.date }}</span></div>
       <div class="name"><a href="{{ item.url }}" rel="noopener">{{ item.headline }}</a></div>
       <div class="where">{{ item.firm }}</div>
+      {% if item.listed %}<div class="detail">On {{ item.firm }}'s list: {% for person in item.listed %}<a href="{{ person.url }}" rel="noopener">{{ person.name }}</a>{{ ", " if not loop.last }}{% endfor %}</div>{% endif %}
     </article>
     {% endfor %}
   </div>
